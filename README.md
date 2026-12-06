@@ -102,7 +102,7 @@ Makucut does not expose a standalone public API key. Agents use a **delegation t
 
 **Provider keys:** The supported flow never sends your provider key to Makucut. Do not upload, paste, or send a provider key to Makucut or this Skill. For BYOK, keep the key in your local environment or keyrotator Keychain, generate on your own machine, and upload only the intermediate assets. Studio no longer exposes BYOK key entry. Legacy backend endpoints for server-side key custody may still exist in the private codebase and are being deleted; the product has not opened publicly, so there is no real user key data to migrate.
 
-**Costs:** platform-hosted generation consumes credit packs, which are priced near provider cost as a utility. Makucut plans Free / Creator / Studio membership, with membership as the main paid offering; a 30-day one-time Membership Pass v1 is planned without auto-renewal. Membership and pass limits are **not finalized and not on sale yet**. Do not assume purchasable membership, auto-renewal, or unlimited generation.
+**Costs:** platform-hosted generation consumes credit packs, which are priced near provider cost as a utility. Makucut plans Free / Creator / Studio membership with workflow limits, team collaboration, and local-worker access; membership is the main paid offering; a 30-day one-time Membership Pass v1 is planned without auto-renewal. Membership and pass limits are **not finalized and not on sale yet**. Do not assume purchasable membership, auto-renewal, or unlimited generation.
 
 ## Security
 
