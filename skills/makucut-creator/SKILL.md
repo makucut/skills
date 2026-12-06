@@ -1,14 +1,20 @@
 ---
 name: makucut-creator
-description: Create, upload, edit, and publish short-form videos on Makucut (码酷卡) headlessly via the Agent API. Use when the user asks to create a Makucut MV, narration, or hook video; upload local storyboards, images, audio, or clips to Makucut Studio (0 credits); or generate ideas, outlines, units, assets, shots, subtitles, and audio through Makucut's platform API.
+description: Create and edit the pre-render intermediate state of short-form videos on Makucut (码酷卡) headlessly via the Agent API. Use when the user asks to create a Makucut MV, narration, or hook; upload local storyboards, images, audio, or clips (0 credits); generate ideas, outlines, units, assets, shots, subtitles, and audio through the platform API; or export a video pack for external final rendering.
 ---
 
 # Makucut Creator Skill
 
-Makucut gives API customers a unified interface for works, assets, jobs, and previews. You can combine two modes for different stages of the same work:
+Makucut is a **pre-render creative tool**. Its value is the intermediate state before a final video: idea → Fountain outline → production units → shot recipes → first/last frames → voice, BGM, and subtitles → H5 preview and review → video pack. **Final 1080p/4K rendering, color grading, mixing, and publishing to YouTube Shorts / TikTok happen outside Makucut.** Makucut is not a final-video host or CDN.
 
-- **Bring your own provider APIs:** generate with your own models, voice, or video APIs, then upload the text, media, and existing subtitle timelines to Makucut. Direct upload and draft preview cost **0 platform credits**; upstream usage is billed by each provider.
-- **Use one API:** call Makucut's unified endpoints for writing, image generation, voice, music, subtitles, and video. Works use the same work IDs, job polling, and asset reads. Platform mode deducts credits at the quoted price; BYOK is also supported when the creator has a supported provider key. Confirm available capabilities from the dynamic manifest and quote.
+You can combine two modes for different stages of the same work:
+
+- **Local generation / BYOK:** generate with your own models, voice, or video APIs on the user's machine, then upload the text, media, and existing subtitle timelines to Makucut. Direct upload and draft preview cost **0 platform credits**; upstream usage is billed by each provider. The user's provider key stays local (environment variable or keyrotator Keychain) and is used by a Local Worker or local Agent. **Never ask the user to upload, paste, or store a provider key on the Makucut website or server.**
+- **Platform generation:** call Makucut's unified endpoints for writing, image, voice, music, subtitles, and video. Makucut uses its own platform provider keys and deducts credits at the quoted price. Works use the same work IDs, job polling, and asset reads. Confirm available capabilities from the dynamic manifest and quote.
+
+> **Legacy BYOK billing mode:** the current API still has a `billingMode: "byok"` path that relies on server-stored creator credentials (`creator/credentials` / `CREATOR_CREDENTIALS_MASTER_KEY`). It is **legacy and being removed in Phase 1**. Do not use it for new work and do not present it as the recommended BYOK path. The supported BYOK path is local generation plus 0-credit upload.
+
+> **Membership:** Makucut plans Free / Creator / Studio membership, with membership as the main paid offering and credit packs priced near provider cost. Membership Pass v1 is planned as a 30-day one-time pass without auto-renewal; it is **not on sale yet**, and limits are proposed. Do not promise purchasable membership, auto-renewal, or unlimited generation.
 
 ## Install, script path, and authentication
 
@@ -58,6 +64,19 @@ node "${SKILL_DIR}/scripts/makucut.mjs" manifest
 - `node "${SKILL_DIR}/scripts/makucut.mjs" payments-catalog` — list purchasable credit-pack SKUs for this site (public endpoint; returns `enabled` and `skus`).
 - `node "${SKILL_DIR}/scripts/makucut.mjs" create-checkout --sku <id> [--return-url /me] [--origin <url>]` — create a payment link and return `orderId` and `checkoutUrl`. Give the link to the user and let them pay in the browser. **Never fill in card details or automate payment.**
 
+## What Makucut does and does not do
+
+| Makucut handles | Makucut does not handle |
+| --- | --- |
+| Ideas, Fountain outlines, production units, shot recipes | Final 1080p / 4K render |
+| Character / scene / prop assets | Color grading, mixing, mastering, delivery encoding |
+| First and last frames, low-bitrate preview clips | YouTube Shorts / TikTok publishing or distribution |
+| Voice, BGM, SFX, subtitles, low-resolution animatic | Final-video hosting, public video CDN, playback delivery at scale |
+| H5 preview, review links, revision feedback | Platform-side provider-key custody for users |
+| Video pack export (`video-pack.zip` + `render-manifest.json`) | Rendering the pack into a final video for the user |
+
+The **Local Worker** (planned) is an intermediate-state executor, not a render farm. It may claim ideas, outline, units, assets, first/last frames, preview clips, voice, subtitles, and animatic jobs, then upload the results with a scoped **Worker Token**. It must not perform final render, platform publishing, or final-video hosting. Until the Worker Token protocol ships, use a delegation token with the narrowest scope described below.
+
 ## Headless-first architecture
 
 - **Headless delivery:** the CLI reads and writes the user's Studio drafts. The server-side read-back is the source of truth; Studio renders the preview.
@@ -72,7 +91,7 @@ A single work can mix both modes. For example, generate clips with your own vide
 
 ### Mode A: bring your own generation and upload (0 credits)
 
-Use this when the creator wants to use local models, ComfyUI, local TTS, editing assets, or external image/video tools, and treat Makucut as a free online studio, storyboard workspace, and H5 host.
+Use this when the creator wants to use local models, ComfyUI, local TTS, editing assets, or external image/video tools, and treat Makucut as a pre-render studio, storyboard workspace, and H5 preview/review surface. The user's provider key stays on their machine; never ask for it. Final render and publishing are outside Makucut.
 
 Follow these steps in order. After each write, capture the returned revision before continuing.
 
@@ -93,11 +112,13 @@ Studio playback uses a separate main voiceover/BGM track. Audio embedded in uplo
 
 Run these only when the user explicitly asks.
 
-- `node "${SKILL_DIR}/scripts/makucut.mjs" export-video-pack --work-id <wrk_...> --revision <rev>` — optional, 0 credits. Export an incremental `video-pack.zip` containing `render-manifest.json`.
-- `node "${SKILL_DIR}/scripts/makucut.mjs" submit-candidate --work-id <wrk_...> --revision <rev>` — freeze an immutable H5 playback bundle and request wall review. The token must include `canSubmitCandidate`.
-- `node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility h5_only` — create or update a public share link. `visibility` is `h5_only | public_materials | code_materials`. Enabling download/fork requires both `--allow-download --consent-confirmed`. Access-code mode requires `--access-code <4-32 characters, no spaces>`.
+- `node "${SKILL_DIR}/scripts/makucut.mjs" export-video-pack --work-id <wrk_...> --revision <rev>` — optional, 0 credits. Export an incremental `video-pack.zip` containing `render-manifest.json`. This is the handoff for **external** final rendering; Makucut does not render the final video.
+- `node "${SKILL_DIR}/scripts/makucut.mjs" submit-candidate --work-id <wrk_...> --revision <rev>` — freeze an immutable H5 **preview/review** bundle and request wall review. This is not final-video publishing; YouTube Shorts / TikTok publishing is done by the user outside Makucut. The token must include `canSubmitCandidate`.
+- `node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility h5_only` — create or update a preview/review share link. `visibility` is `h5_only | public_materials | code_materials`. Enabling download/fork requires both `--allow-download --consent-confirmed`. Access-code mode requires `--access-code <4-32 characters, no spaces>`.
 
-### Mode B: call Makucut's platform API (credits / BYOK)
+### Mode B: call Makucut's platform API (platform credits)
+
+> Platform generation uses Makucut-owned platform keys. The legacy `byok` billing mode that depends on server-stored credentials is being removed; do not select it or ask the user to configure a key on the server.
 
 Voiceover and recordings use separate entry points and are quoted as `voice_line`. On success, read the audio reference and subtitle cues with `get-work --work-id <id> --select work.audioMaster`. Subtitle transcription does not consume platform credits, but it consumes the account's ASR quota; see "ASR transcription quota and the 402 contract" below.
 
@@ -114,7 +135,7 @@ Use platform generation when the creator does not want to configure multimodal p
 5. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-subtitles --work-id <wrk_...> --revision <rev> --json '{"source":"outline","language":"en"}'` — generate subtitles from the outline, script, or voiceover. Use `source: "script"` when you already have dialogue text and want it assigned by shot. Use `source: "voice"` to transcribe the actual voiceover; submit the async job and call `wait-job`.
 6. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-assets --work-id <wrk_...> --revision <rev> --json '{"scope":"missing"}'` — batch-generate asset images asynchronously; returns `job.id`.
 7. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"mode":"storyboard_only","scope":"missing","instruction":"Optional: notes for re-splitting or redrawing"}'` — in platform mode, **split the storyboard first** (`mode: "storyboard_only"`, 1 credit). Use `wait-job` after it returns `job.id`.
-8. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"mode":"frames_only","scope":"missing"}'` — then generate reference frames for missing shots (`mode: "frames_only"`, billed per image). **Platform mode does not support `storyboard_and_frames` and returns `400`; that combined mode is BYOK-only.**
+8. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"mode":"frames_only","scope":"missing"}'` — then generate reference frames for missing shots (`mode: "frames_only"`, billed per image). **Platform mode does not support `storyboard_and_frames` and returns `400`; the combined mode is only available through the legacy server-side BYOK path (being removed).**
 9. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-audio --work-id <wrk_...> --revision <rev> --json '{"kind":"voice","prompt":"Optional voice or music style notes"}'` — asynchronously generate voiceover or BGM. **Required: `kind` = `voice | bgm`.**
 10. `node "${SKILL_DIR}/scripts/makucut.mjs" wait-job --job-id <job_...>` — poll an async job until it reaches a terminal state. Failure, timeout, or `pending_reconcile` exits with code `2`.
 
@@ -143,4 +164,6 @@ These are high-level directions only. **Always use the live IDs and descriptions
 1. **Never blindly retry `pending_reconcile` jobs.** If an async generation job returns `status: "pending_reconcile"`, `wait-job` stops polling immediately and does not resubmit. **Do not** send the same generation request again. Report the `jobId` to the user and ask them to click "Check status" in Studio → Recent Jobs so credits are not charged twice.
 2. **Respect the `revision` / `If-Match` optimistic lock.** After changing the draft body, production units, or linked assets, use the returned `revision`. The CLI writes both the `If-Match: "<revision>"` header and the `revision` field. On `409 REVISION_CONFLICT`, call `get-work` to fetch the latest revision, merge, and retry.
 3. **Never leak credentials.** Read `MAKUCUT_TOKEN` only from the environment. Never print the plaintext token in chat, logs, JSON files, or commits.
-4. **Least privilege.** If the creator only needs Mode A (bring-your-own-generation upload), issue the delegation token with `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]` (see `references/work-format.md` section 9). Platform billing endpoints then return `403 DELEGATION_FORBIDDEN`, which physically prevents accidental charges.
+4. **Never upload provider keys.** User provider keys stay in local environment variables or keyrotator. Do not call any legacy credential endpoint, do not ask the user to paste a key into chat, and do not write a key into a Makucut work, asset, prompt, or log. Platform keys are Makucut's responsibility and are never exposed to the Skill.
+5. **Least privilege.** If the creator only needs Mode A (bring-your-own-generation upload), issue the delegation token with `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]` (see `references/work-format.md` section 9). Platform billing endpoints then return `403 DELEGATION_FORBIDDEN`, which physically prevents accidental charges. This `"byok"` value only disables platform billing; it does **not** authorize Makucut to store a provider key.
+6. **Do not over-promise.** Do not claim membership is purchasable, auto-renewing, or includes specific limits/credits. Do not claim Makucut renders, hosts, or publishes the final video.

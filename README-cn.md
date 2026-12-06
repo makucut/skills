@@ -6,11 +6,24 @@
 [![Agent Skills](https://img.shields.io/badge/agent%20skills-npx%20skills%20add%20makucut%2Fskills-2ea44f)](https://skills.sh)
 [![English](https://img.shields.io/badge/README-English-blue)](README.md)
 
-[Makucut（码酷卡）](https://makucut.com) 是面向创作者与开发者的短视频创作工具。它把一句想法推进为可播放的竖屏短片：灵感 → 剧本大纲 → 制作单元 → 分镜 → 素材、配音、字幕、配乐 → H5 预演 → 发布或导出。
+[Makucut（码酷卡）](https://makucut.com) 是面向创作者与开发者的**成片前创意工具**。它把一句想法推进为可确认、可调整、可交接的中间态：灵感 → Fountain 剧本大纲 → 制作单元 → 分镜配方 → 首尾帧 → 配音、BGM、字幕 → H5 预演/评审 → 视频制作包。
+
+最终 1080P / 4K 渲染、调色、混音、压制与 YouTube Shorts / TikTok 发布都在 **Makucut 之外**完成。Makucut 不是最终成片托管平台、视频 CDN 或发布平台。它卖的是成片前的确认与调整，让创作者少返工、少浪费渲染费用。
 
 - **Studio**：面向零基础创作者的可视化工作站，入口 [makucut.com/studio](https://makucut.com/studio/)。
 - **Agent / API**：面向有技术背景的专业用户，通过 `work.json`、零依赖 CLI、本 Skill 与 `/api/v1/*` 无头创作，不需要打开网页。
 - **作品形态**：当前只做 `WATCH` 线性短视频，包括音乐 MV、角色讲述与钩子短片。
+
+## Makucut 做什么、不做什么
+
+| Makucut 负责 | Makucut 不负责 |
+| --- | --- |
+| 灵感、Fountain 大纲、制作单元、分镜配方 | 最终 1080P / 4K 成片渲染 |
+| 角色 / 场景 / 道具素材 | 调色、混音、压制、封装交付 master |
+| 首帧、尾帧、低码率预览片段 | YouTube Shorts / TikTok 发布与分发 |
+| 配音、BGM、音效、字幕、低分辨率 animatic | 最终成片托管、公开视频 CDN、规模化播放分发 |
+| H5 预演、评审链接、修改反馈 | 服务端托管用户 provider Key |
+| 视频制作包导出（`video-pack.zip` + `render-manifest.json`） | 替用户把制作包渲染成最终成片 |
 
 ## Makucut 的功能
 
@@ -20,24 +33,26 @@
 | 大纲 | 生成 Fountain 剧本大纲，支持排版预览与源文编辑 |
 | 设定 | 选择音乐 MV / 角色讲述、题材、导演风格、9:16、16:9 或 1:1 |
 | 制作单元 | 按叙事或时间轴拆分单元，绑定单层导演配方，支持增删与排序 |
-| 分镜 | 画面动作、景别、运镜、光色、参考帧与短视频片段；支持单镜改词重抽 |
+| 分镜 | 画面动作、景别、运镜、光色、参考帧与预览片段；支持单镜改词重抽 |
 | 素材 | 角色三视图与固定音色、场景多机位、道具、音效；跨作品「我的素材」 |
 | 声音 | 配音、BGM、淡入淡出、单单元 BGM 覆盖与定点音效 |
 | 字幕 | 配音或视频转字幕、按分镜分配、全片绝对时间轴 |
-| 预演 | 浏览器内 H5 竖屏预演，支持单单元与全片 |
-| 交付 | 导出视频制作包：`work.json`、分镜表、参考素材、音轨、字幕与清单哈希 |
-| 发布 | 提交作品墙候选，审核上架后获得公开播放页与物料分享链接 |
+| 预演 | 浏览器内 H5 竖屏预演与评审，支持单单元与全片 |
+| 交付 | 导出视频制作包：`work.json`、分镜表、参考素材、音轨、字幕与清单哈希，交给外部渲染 |
+| 评审 | 提交 H5 预演候选参与作品墙评审；最终发布仍在创作者自己的渠道完成 |
 
 ## 两种创作方式
 
-| 模式 | 适合谁 | 平台积分 |
-| --- | --- | --- |
-| 平台生成 | 不想自己接模型和提示词，直接使用 Makucut 托管的写作、生图、配音、配乐、字幕与视频能力 | 按报价扣积分 |
-| 自带生成 / BYOK | 已有模型、ComfyUI、本地 TTS 或剪辑流程，把 Makucut 当作在线演播台 | 直传与草稿预览 0 平台积分；上游费用自理 |
+| 模式 | 适合谁 | 平台积分 | Key 归属 |
+| --- | --- | --- | --- |
+| 平台生成 | 不想自己接模型和提示词，直接使用 Makucut 托管的写作、生图、配音、配乐、字幕与视频能力 | 按报价扣积分 | 平台自有 Key，不对用户暴露 |
+| 本地生成 / BYOK | 已有模型、ComfyUI、本地 TTS 或剪辑流程，把 Makucut 当作成片前的创作与评审工作台 | 直传与草稿预览 0 平台积分；上游费用自理 | 用户自有 Key，只存在用户本机（环境变量或 keyrotator Keychain） |
+
+Local Worker（规划中）只会在用户机器上执行中间态任务：灵感、大纲、制作单元、素材、首尾帧、预览片段、配音、字幕与 animatic；不做最终渲染、平台发布或成片托管。Local Worker 使用独立的、可撤销的 **Worker Token**，而不是 provider Key。
 
 ## 这个仓库是什么
 
-本仓库只包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。安装 `makucut-creator` 后，AI Agent 可以通过 Makucut Agent API 创建作品、上传素材、生成分镜、配音与字幕，并提交发布候选。
+本仓库只包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。安装 `makucut-creator` 后，AI Agent 可以通过 Makucut Agent API 创建作品、上传素材、生成分镜、配音与字幕，并提交 H5 预演候选。
 
 ## 安装
 
@@ -76,7 +91,7 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 > Skill 内置默认值是测试站；生产使用请显式设置 `MAKUCUT_BASE_URL=https://makucut.com`。
 
-## 如何获取访问权限与 Key
+## 访问权限、Key 与费用
 
 Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令牌**（`mc_dlg_...`）：
 
@@ -85,14 +100,18 @@ Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令
 3. 打开「账号与积分」→「Agent 委托」，创建委托令牌，设置有效期、作品范围和可用模式。
 4. 只把令牌放进环境变量 `MAKUCUT_TOKEN`，不要发给别人、写进对话或提交到仓库。
 
-**费用说明**：平台托管生成会消耗积分；没有积分时，仍可使用自带模型和素材的直传模式（0 平台积分，上游费用由你承担）。BYOK 供应商 Key 在 Makucut 网站配置并保存在服务端，Skill 本身不会接触。当前积分购买与开通方式以站内实际状态为准。
+**Provider Key**：推荐流程不会把用户 provider Key 发给 Makucut。不要把 Key 上传、粘贴或发送给 Makucut 或本 Skill。BYOK 用户应把 Key 放在本机环境变量或 keyrotator Keychain，在本地生成，只上传中间资产。产品中仍存在的旧版服务端 BYOK 凭据设置属于遗留路径，正在下线，不是推荐做法。
+
+**费用**：平台托管生成消耗积分包；积分包按接近 provider 成本的 utility 价格计费。Makucut 规划 Free / Creator / Studio 会员，会员费是主要收入；30 天一次性 Membership Pass v1 也在规划中，不自动续费。会员与通行证的额度**尚未定稿、尚未开卖**，不要假设已可购买、会自动续费或可无限生成。
 
 ## 安全约定
 
 - 委托令牌只通过 `MAKUCUT_TOKEN` 环境变量读取，不要粘贴到对话、日志、提交或截图中。
-- 只需要直传和草稿编辑时，按最小权限签发委托令牌：`workOps: ["read", "write"]`、`capabilities: []`、`allowedModes: ["byok"]`。
+- 不要上传 provider Key。BYOK 使用本机环境变量或 keyrotator，由 Local Worker / 本地 Agent 直接调用供应商。
+- 只需要直传和草稿编辑时，按最小权限签发委托令牌：`workOps: ["read", "write"]`、`capabilities: []`、`allowedModes: ["byok"]`。这里的 `byok` 只关闭平台扣费，不代表授权 Makucut 保存 provider Key。
 - 遇到 `pending_reconcile` 作业不要重试，把 `jobId` 交给用户在 Studio 中核对，避免重复扣费。
 - 修改草稿时遵守 `revision` / `If-Match` 乐观锁；收到 `409 REVISION_CONFLICT` 先拉取最新版本。
+- 把导出的视频制作包当作交接物：Makucut 不负责渲染、托管或发布最终成片。
 
 ## 仓库维护
 
