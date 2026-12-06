@@ -241,7 +241,9 @@ After a shot reference frame or video clip is uploaded, the server realigns that
 
 ---
 
-## 7. Export packs, wall submission, and sharing (0 credits)
+## 7. Export packs, wall listing, and sharing (0 credits)
+
+> **Publishing and share slots:** publishing requires all shots complete. A work is unpublished until published; each published draft occupies one share slot. Team collaboration and external read-only review links do not occupy share slots; wall works are exempt, public, and must have no access code. Non-members cannot share unfinished works.
 
 ### `export-video-pack` (`POST /api/v1/works/:workId/export/video-pack`)
 
@@ -250,11 +252,13 @@ After a shot reference frame or video clip is uploaded, the server realigns that
 
 ### `submit-candidate` (`POST /api/v1/works/:workId/candidates`)
 
-- Optional field: `notes` (string; version or wall-submission recommendation).
+- Optional field: `notes` (string; version or publish/wall recommendation).
 - The delegation token must have `canSubmitCandidate: true`. Returns `release.releaseId`, `release.previewUrl`, and `deduplicated`.
 - The host in `previewUrl` / `playUrl` comes from the server's `MAKUCUT_PUBLIC_ORIGIN` (defaults to `https://makucut.com` when unset).
 
 ### `update-sharing` (`PATCH /api/v1/works/:workId/sharing`)
+
+> `visibility` values are link-permission internals. Product-wise a published link may be key/no-key; an external read-only link for an unfinished draft is member-only, no-login, read-only, and does not occupy a share slot. Wall works must have no access code and do not expire with share links.
 
 Exact request-body structure (`UpdateSharingRequestSchema`):
 

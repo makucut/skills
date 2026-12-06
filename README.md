@@ -39,7 +39,7 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 | Subtitles | Transcribe voice or video, assign lines by shot, and keep a full-work absolute timeline |
 | Preview | In-browser vertical H5 preview and review for one unit or the whole work |
 | Delivery | Export a video production pack with `work.json`, shot list, reference media, audio, subtitles, and manifest hashes, ready for an external renderer |
-| Review | Submit an H5 preview candidate for wall review; wall works are public and cannot be password-protected; final publishing stays on the creator's own channels |
+| Review | Publish a draft once all shots are complete; optionally request wall review for the published draft. Wall works are public, cannot be password-protected, and do not occupy share slots; final publishing stays on the creator's own channels |
 
 ## Two ways to create
 

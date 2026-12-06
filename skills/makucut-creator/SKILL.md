@@ -113,8 +113,10 @@ Studio playback uses a separate main voiceover/BGM track. Audio embedded in uplo
 Run these only when the user explicitly asks.
 
 - `node "${SKILL_DIR}/scripts/makucut.mjs" export-video-pack --work-id <wrk_...> --revision <rev>` — optional, 0 credits. Export an incremental `video-pack.zip` containing `render-manifest.json`. This is the handoff for **external** final rendering; Makucut does not render the final video.
-- `node "${SKILL_DIR}/scripts/makucut.mjs" submit-candidate --work-id <wrk_...> --revision <rev>` — build an immutable H5 **preview/review** bundle and optionally request wall review. This is not final-video publishing; YouTube Shorts / TikTok publishing is done by the user outside Makucut. The token must include `canSubmitCandidate`.
-- `node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility h5_only` — create or update a preview/review share link. `visibility` is `h5_only | public_materials | code_materials`. Enabling download/fork requires both `--allow-download --consent-confirmed`. Access-code mode requires `--access-code <4-32 characters, no spaces>`.
+- `node "${SKILL_DIR}/scripts/makucut.mjs" submit-candidate --work-id <wrk_...> --revision <rev>` — build an immutable H5 **preview/review** snapshot and optionally request wall review. Publishing requires every shot to be complete; wall listing is an optional post-publish step (public, no access code, no share slot). This is not final-video publishing; YouTube Shorts / TikTok publishing is done by the user outside Makucut. The token must include `canSubmitCandidate`.
+- `node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility h5_only` — create or update a preview/review share link. `visibility` is `h5_only | public_materials | code_materials` (link-permission internals; product-wise a published link is key/no-key). Enabling download/fork requires both `--allow-download --consent-confirmed`. Access-code mode requires `--access-code <4-32 characters, no spaces>`.
+
+> **Publishing and share slots:** a work is unpublished until published. Publishing requires all shots complete, and each published draft occupies one share slot. Team collaboration and external read-only review links do not occupy share slots; wall works are exempt, must have no access code, and do not expire with share links. Non-members cannot share unfinished works.
 
 ### Mode B: call Makucut's platform API (platform credits)
 
