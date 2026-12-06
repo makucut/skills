@@ -113,7 +113,7 @@ Studio playback uses a separate main voiceover/BGM track. Audio embedded in uplo
 Run these only when the user explicitly asks.
 
 - `node "${SKILL_DIR}/scripts/makucut.mjs" export-video-pack --work-id <wrk_...> --revision <rev>` — optional, 0 credits. Export an incremental `video-pack.zip` containing `render-manifest.json`. This is the handoff for **external** final rendering; Makucut does not render the final video.
-- `node "${SKILL_DIR}/scripts/makucut.mjs" submit-candidate --work-id <wrk_...> --revision <rev>` — freeze an immutable H5 **preview/review** bundle and request wall review. This is not final-video publishing; YouTube Shorts / TikTok publishing is done by the user outside Makucut. The token must include `canSubmitCandidate`.
+- `node "${SKILL_DIR}/scripts/makucut.mjs" submit-candidate --work-id <wrk_...> --revision <rev>` — build an immutable H5 **preview/review** bundle and optionally request wall review. This is not final-video publishing; YouTube Shorts / TikTok publishing is done by the user outside Makucut. The token must include `canSubmitCandidate`.
 - `node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility h5_only` — create or update a preview/review share link. `visibility` is `h5_only | public_materials | code_materials`. Enabling download/fork requires both `--allow-download --consent-confirmed`. Access-code mode requires `--access-code <4-32 characters, no spaces>`.
 
 ### Mode B: call Makucut's platform API (platform credits)
