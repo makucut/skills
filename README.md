@@ -39,7 +39,7 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 | Subtitles | Transcribe voice or video, assign lines by shot, and keep a full-work absolute timeline |
 | Preview | In-browser vertical H5 preview and review for one unit or the whole work |
 | Delivery | Export a video production pack with `work.json`, shot list, reference media, audio, subtitles, and manifest hashes, ready for an external renderer |
-| Review | Submit an H5 preview candidate for wall review; final publishing stays on the creator's own channels |
+| Review | Submit an H5 preview candidate for wall review; wall works are public and cannot be password-protected; final publishing stays on the creator's own channels |
 
 ## Two ways to create
 
@@ -47,6 +47,8 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 | --- | --- | --- | --- |
 | Platform generation | Creators who do not want to wire up multiple model providers and prompts; Makucut runs writing, image, voice, music, subtitle, and video generation with its own platform keys | Deducted per quote | Platform-owned; never exposed to users |
 | Local generation / BYOK | Creators who already have models, ComfyUI, local TTS, or an editing pipeline and want Makucut as a pre-render and review workspace | 0 platform credits for direct upload and draft preview; provider costs are yours | User-owned, stored only on the user's machine (environment variable or keyrotator Keychain) |
+
+Wall works are public-library entries, not password-protected links. Creators can withdraw them; a creator's wall section is hidden when they have no wall works.
 
 A Local Worker (planned) will execute only intermediate-state jobs on the user's machine: ideas, outlines, units, assets, first/last frames, preview clips, voice, subtitles, and animatic. It will never do final render, platform publishing, or final-video hosting. Local Worker uses a scoped, revocable **Worker Token** — not a provider key.
 
