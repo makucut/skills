@@ -100,7 +100,7 @@ Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令
 3. 打开「账号与积分」→「Agent 委托」，创建委托令牌，设置有效期、作品范围和可用模式。
 4. 只把令牌放进环境变量 `MAKUCUT_TOKEN`，不要发给别人、写进对话或提交到仓库。
 
-**Provider Key**：推荐流程不会把用户 provider Key 发给 Makucut。不要把 Key 上传、粘贴或发送给 Makucut 或本 Skill。BYOK 用户应把 Key 放在本机环境变量或 keyrotator Keychain，在本地生成，只上传中间资产。产品中仍存在的旧版服务端 BYOK 凭据设置属于遗留路径，正在下线，不是推荐做法。
+**Provider Key**：推荐流程不会把用户 provider Key 发给 Makucut。不要把 Key 上传、粘贴或发送给 Makucut 或本 Skill。BYOK 用户应把 Key 放在本机环境变量或 keyrotator Keychain，在本地生成，只上传中间资产。Studio 已移除 BYOK 录入入口；私有代码库中可能仍有旧版服务端托管接口，正在删除。产品尚未正式开放，不存在需要迁移的真实用户 Key 数据。
 
 **费用**：平台托管生成消耗积分包；积分包按接近 provider 成本的 utility 价格计费。Makucut 规划 Free / Creator / Studio 会员，会员费是主要收入；30 天一次性 Membership Pass v1 也在规划中，不自动续费。会员与通行证的额度**尚未定稿、尚未开卖**，不要假设已可购买、会自动续费或可无限生成。
 
