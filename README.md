@@ -1,96 +1,102 @@
 # Makucut Skills
 
-[Makucut（码酷卡）](https://makucut.com) 是面向创作者与开发者的短视频创作工具。它把一句想法推进为可播放的竖屏短片：灵感 → 剧本大纲 → 制作单元 → 分镜 → 素材、配音、字幕、配乐 → H5 预演 → 发布或导出。
+[![Website](https://img.shields.io/badge/website-makucut.com-blue)](https://makucut.com)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-22%2B-blue.svg)](https://nodejs.org)
+[![Agent Skills](https://img.shields.io/badge/agent%20skills-npx%20skills%20add%20makucut%2Fskills-2ea44f)](https://skills.sh)
+[![README in Chinese](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-blue)](README-cn.md)
 
-- **Studio**：面向零基础创作者的可视化工作站，入口 [makucut.com/studio](https://makucut.com/studio/)。
-- **Agent / API**：面向有技术背景的专业用户，通过 `work.json`、CLI、Skill 与 `/api/v1/*` 无头创作，不需要打开网页。
-- **作品形态**：当前只做 `WATCH` 线性短视频，包括音乐 MV、角色讲述与钩子短片。
+[Makucut](https://makucut.com) is a short-form video creation tool for creators and developers. It turns a single idea into a playable vertical video: idea → script outline → production units → shots → assets, voice, subtitles, music → H5 preview → publish or export.
 
-## Makucut 的功能
+- **Studio** — a visual workspace for non-technical creators at [makucut.com/studio](https://makucut.com/studio/).
+- **Agent / API** — headless creation for technical users through `work.json`, a zero-dependency CLI, this Skill, and `/api/v1/*`, without opening a browser.
+- **Format** — watch-mode linear short videos: music videos, character narration, and hook videos.
 
-| 环节 | 能做什么 |
+## What Makucut does
+
+| Stage | What you can do |
 | --- | --- |
-| 灵感 | 一句想法生成 5 张不同方向的灵感卡，挑选一张进入草稿 |
-| 大纲 | 生成 Fountain 剧本大纲，支持排版预览与源文编辑 |
-| 设定 | 选择音乐 MV / 角色讲述、题材、导演风格、9:16、16:9 或 1:1 |
-| 制作单元 | 按叙事或时间轴拆分单元，绑定单层导演配方，支持增删与排序 |
-| 分镜 | 画面动作、景别、运镜、光色、参考帧与短视频片段；支持单镜改词重抽 |
-| 素材 | 角色三视图与固定音色、场景多机位、道具、音效；跨作品「我的素材」 |
-| 声音 | 配音、BGM、淡入淡出、单单元 BGM 覆盖与定点音效 |
-| 字幕 | 配音或视频转字幕、按分镜分配、全片绝对时间轴 |
-| 预演 | 浏览器内 H5 竖屏预演，支持单单元与全片 |
-| 交付 | 导出视频制作包：`work.json`、分镜表、参考素材、音轨、字幕与清单哈希 |
-| 发布 | 提交作品墙候选，审核上架后获得公开播放页与物料分享链接 |
+| Ideas | Turn one prompt into 5 idea cards with different angles, then pick one for a draft |
+| Outline | Generate a Fountain script outline with formatted preview and source editing |
+| Settings | Choose music video / character narration, genre, director style, and 9:16, 16:9, or 1:1 |
+| Production units | Split the work by narrative or timeline, bind a single-layer director recipe, and add, remove, or reorder units |
+| Shots | Describe action, framing, camera, color, lighting, reference frames, and video clips; rewrite and regenerate one shot at a time |
+| Assets | Character turnarounds with fixed voices, multi-angle scenes, props, and sound effects; reuse confirmed cards across works with My Assets |
+| Audio | Voiceover, BGM, fades, per-unit BGM overrides, and timed sound effects |
+| Subtitles | Transcribe voice or video, assign lines by shot, and keep a full-work absolute timeline |
+| Preview | In-browser vertical H5 preview for one unit or the whole work |
+| Delivery | Export a video production pack with `work.json`, shot list, reference media, audio, subtitles, and manifest hashes |
+| Publish | Submit a wall candidate; after review, receive a public playback page and materials links |
 
-## 两种创作方式
+## Two ways to create
 
-| 模式 | 适合谁 | 平台积分 |
+| Mode | Best for | Platform credits |
 | --- | --- | --- |
-| 平台生成 | 不想自己接模型和提示词，直接使用 Makucut 托管的写作、生图、配音、配乐、字幕与视频能力 | 按报价扣积分 |
-| 自带生成 / BYOK | 已有模型、ComfyUI、本地 TTS 或剪辑流程，把 Makucut 当作在线演播台 | 直传与草稿预览 0 平台积分；上游费用自理 |
+| Platform generation | Creators who do not want to wire up multiple model providers and prompts; Makucut runs writing, image, voice, music, subtitle, and video generation | Deducted per quote |
+| Bring your own generation / BYOK | Creators who already have models, ComfyUI, local TTS, or an editing pipeline and want Makucut as an online studio | 0 platform credits for direct upload and draft preview; provider costs are yours |
 
-## 这个仓库是什么
+## What this repository contains
 
-本仓库只包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。安装 `makucut-creator` 后，AI Agent 可以通过 Makucut Agent API 创建作品、上传素材、生成分镜、配音与字幕，并提交发布候选。
+This repository contains only the public Agent Skill and its supporting scripts. It does **not** contain Makucut product source code. Install `makucut-creator` to let an AI agent create works, upload assets, generate shots, voice, and subtitles through the Makucut Agent API, and submit release candidates.
 
-## 安装
+## Install
 
-需要 Node.js 22+。在项目目录运行：
+Requires Node.js 22+. Run this in your project:
 
 ```bash
 npx skills add makucut/skills
 ```
 
-按提示选择 `makucut-creator` 和目标 Agent。常用的非交互写法：
+Select `makucut-creator` and the target agent. Non-interactive examples:
 
 ```bash
-# 安装到当前项目，指定 OpenCode
+# Install for the current project and OpenCode
 npx skills add makucut/skills --skill makucut-creator -a opencode -y
 
-# 安装到用户目录，所有项目可用
+# Install globally for all projects
 npx skills add makucut/skills --skill makucut-creator -g -a opencode -y
 
-# 只查看仓库里有哪些 skill
+# List the skills in this repository
 npx skills add makucut/skills --list
 ```
 
-安装后技能位于对应 Agent 的技能目录，例如 `.agents/skills/makucut-creator` 或 `~/.config/opencode/skills/makucut-creator`。以 `SKILL.md` 实际所在目录作为 `SKILL_DIR`。
+The skill is installed into your agent's skill directory, for example `.agents/skills/makucut-creator` or `~/.config/opencode/skills/makucut-creator`. Use the actual `SKILL.md` directory as `SKILL_DIR`.
 
-## 快速开始
+## Quick start
 
 ```bash
 export MAKUCUT_BASE_URL="https://makucut.com"
-export MAKUCUT_TOKEN="mc_dlg_..."   # Studio → 账号与积分 → Agent 委托 中签发
+export MAKUCUT_TOKEN="mc_dlg_..."   # Studio → Account & Credits → Agent Delegation
 
 node "$SKILL_DIR/scripts/makucut.mjs" manifest
 node "$SKILL_DIR/scripts/makucut.mjs" whoami
 ```
 
-`MAKUCUT_BASIC_AUTH` 仅用于启用了外层 Basic Auth 的开发站，格式为 `user:pass`。
+`MAKUCUT_BASIC_AUTH` is only for development sites behind outer Basic Auth; use the raw `user:pass` format.
 
-> Skill 内置默认值是测试站；生产使用请显式设置 `MAKUCUT_BASE_URL=https://makucut.com`。
+> The skill's built-in default points to the test site. For production, set `MAKUCUT_BASE_URL=https://makucut.com` explicitly.
 
-## 如何获取访问权限与 Key
+## Access and keys
 
-Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令牌**（`mc_dlg_...`）：
+Makucut does not expose a standalone public API key. Agents use a **delegation token** (`mc_dlg_...`) issued by Studio:
 
-1. 当前国际站为白名单内测。申请访问请发邮件到 `support@makucut.com`，说明用途、称呼和联系方式；也可以先访问 [makucut.com](https://makucut.com) 了解产品。
-2. 审核通过后，用 X 登录 [makucut.com/studio](https://makucut.com/studio/)。
-3. 打开「账号与积分」→「Agent 委托」，创建委托令牌，设置有效期、作品范围和可用模式。
-4. 只把令牌放进环境变量 `MAKUCUT_TOKEN`，不要发给别人、写进对话或提交到仓库。
+1. The international site is currently invite-only. Email `support@makucut.com` with your use case and contact details, or start at [makucut.com](https://makucut.com).
+2. After approval, sign in with X at [makucut.com/studio](https://makucut.com/studio/).
+3. Open **Account & Credits → Agent Delegation**, create a token, and scope it by expiry, works, and allowed modes.
+4. Put the token only in `MAKUCUT_TOKEN`. Never share it, paste it into chat, or commit it.
 
-**费用说明**：平台托管生成会消耗积分；没有积分时，仍可使用自带模型和素材的直传模式（0 平台积分，上游费用由你承担）。当前积分购买与开通方式以站内实际状态为准。
+**Costs:** platform-hosted generation consumes credits. Without credits, the bring-your-own-generation path still works at 0 platform credits; you pay your own model or provider. BYOK provider keys are configured on the Makucut website and stored server-side; the skill never sees them. Credit purchases and activation currently follow the site.
 
-## 安全约定
+## Security
 
-- 委托令牌只通过 `MAKUCUT_TOKEN` 环境变量读取，不要粘贴到对话、日志、提交或截图中。
-- 只需要直传和草稿编辑时，按最小权限签发委托令牌：`workOps: ["read", "write"]`、`capabilities: []`、`allowedModes: ["byok"]`。
-- 遇到 `pending_reconcile` 作业不要重试，把 `jobId` 交给用户在 Studio 中核对，避免重复扣费。
-- 修改草稿时遵守 `revision` / `If-Match` 乐观锁；收到 `409 REVISION_CONFLICT` 先拉取最新版本。
+- Read `MAKUCUT_TOKEN` only from the environment. Never print it in chat, logs, commits, or screenshots.
+- For upload-only workflows, issue the narrowest token: `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]`.
+- Never retry a `pending_reconcile` job. Give the `jobId` to the user and ask them to check its status in Studio so credits are not charged twice.
+- Use the `revision` / `If-Match` optimistic lock. On `409 REVISION_CONFLICT`, fetch the latest work, merge, and retry.
 
-## 仓库维护
+## Repository maintenance
 
-本仓库的 skill 由 Makucut 主仓库的 `skills/makucut-creator/` 同步发布。更新上游后运行：
+The skill source lives in Makucut's private product repository under `skills/makucut-creator/` and is published here. After an upstream update:
 
 ```bash
 ./scripts/sync-from-makucut.sh /path/to/makucut
@@ -100,10 +106,10 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`validate.sh` 运行 skill 的零依赖 Node 测试。
+`validate.sh` runs the skill's zero-dependency Node tests.
 
 ## License
 
-本仓库的 Skill 文档与配套脚本采用 [MIT License](LICENSE)。
+The Skill documentation and supporting scripts in this repository are licensed under the [MIT License](LICENSE).
 
-MIT 只覆盖本仓库内容，不授予 Makucut 名称、Logo、商标、平台 API、模型额度或生产服务的访问权。使用 Makucut API 仍需遵守服务条款，并持有有效账号与委托令牌。
+MIT covers this repository only. It does not grant access to the Makucut name, logo, trademarks, platform APIs, model quotas, or production services. Using the Makucut API still requires an account, a valid delegation token, and compliance with the service terms.
