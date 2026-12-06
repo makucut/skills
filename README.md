@@ -38,6 +38,8 @@ export MAKUCUT_TOKEN="mc_dlg_..."   # Studio → 账号与积分 → Agent 委�
 
 `MAKUCUT_BASIC_AUTH` 仅用于启用了外层 Basic Auth 的开发站，格式为 `user:pass`。
 
+> Skill 内置默认值是测试站；生产使用请显式设置 `MAKUCUT_BASE_URL`。
+
 先验证连通性与协议版本：
 
 ```bash
