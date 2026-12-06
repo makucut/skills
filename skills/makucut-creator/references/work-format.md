@@ -304,7 +304,7 @@ node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --vis
 
 > **Platform mode splits shots in two steps:** first run `generate-shots --json '{"mode":"storyboard_only","scope":"missing"}'` (1 credit), then run `{"mode":"frames_only","scope":"missing"}` for first-frame reference images. Passing `storyboard_and_frames` in platform mode returns `400` (`PLATFORM_SHOTS_COMBINED_NOT_SUPPORTED`); the combined mode is available only through the legacy server-side BYOK path, which is being removed. Do not use it for new work.
 
-> **Membership and credit packs:** platform generation is quoted in credits. Credit packs are utility-priced; membership (Free / Creator / Studio) and a 30-day one-time Membership Pass are planned but **not yet purchasable**, and limits are proposed. Do not promise auto-renewal or unlimited generation.
+> **Membership and credit packs:** platform generation is quoted in credits. Credit packs are one-time utility purchases. Membership is Free / Creator / Studio; Creator and Studio are **monthly recurring subscriptions** (US$9.90/month and US$19.90/month) that auto-renew until canceled, with access through the current billing period. `membership_passes` are manual/comp grants only. Membership is planned but **not yet purchasable**, and limits/monthly credits are proposed. Do not promise specific limits, unlimited generation, or that membership is on sale.
 
 ---
 
