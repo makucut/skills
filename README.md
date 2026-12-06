@@ -58,10 +58,10 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 ```bash
 ./scripts/sync-from-makucut.sh /path/to/makucut
-node --test skills/makucut-creator/tests/client.test.mjs
+./scripts/validate.sh
 git add -A
 git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-CI 会在 push / pull request 时运行同一组零依赖测试。
+`validate.sh` 运行 skill 的零依赖 Node 测试。
