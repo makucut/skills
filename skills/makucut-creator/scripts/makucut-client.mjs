@@ -1,0 +1,551 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
+
+export const DEFAULT_BASE_URL = 'https://silly.bghunt.cn';
+
+export const TERMINAL_JOB_STATUSES = new Set(['succeeded', 'failed', 'cancelled']);
+
+/**
+ * Infers the valid default upload `role` from an asset's `kind`.
+ * @param {string | undefined} kind
+ * @returns {'front' | 'audio' | 'primary'}
+ */
+export function inferDefaultAssetRole(kind) {
+  if (kind === 'character') return 'front';
+  if (kind === 'sfx') return 'audio';
+  return 'primary';
+}
+
+const MIME_BY_EXT = Object.freeze({
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.aac': 'audio/aac',
+  '.flac': 'audio/flac',
+});
+
+/**
+ * Structured API error returned by Makucut HTTP endpoints.
+ */
+export class MakucutApiError extends Error {
+  /**
+   * @param {number} status
+   * @param {{ code?: string, message?: string, [key: string]: unknown }} body
+   */
+  constructor(status, body) {
+    super(body?.message || `Makucut API request failed (${status})`);
+    this.name = 'MakucutApiError';
+    this.status = status;
+    this.code = body?.code || 'INTERNAL_ERROR';
+    /** @type {Record<string, unknown>} */
+    const context = {};
+    if (body && typeof body === 'object') {
+      for (const [key, value] of Object.entries(body)) {
+        if (key !== 'code' && key !== 'message') {
+          context[key] = value;
+        }
+      }
+    }
+    this.context = context;
+  }
+}
+
+/**
+ * Infers a MIME type from a local file path extension.
+ * @param {string} filePath
+ * @returns {string}
+ */
+export function inferMimeType(filePath) {
+  const ext = extname(filePath).toLowerCase();
+  return MIME_BY_EXT[ext] ?? 'application/octet-stream';
+}
+
+/**
+ * Creates a zero-dependency Makucut Agent API HTTP client.
+ * Designed so both CLI scripts and a thin `@makucut/mcp` server can wrap it directly.
+ *
+ * @param {object} [options]
+ * @param {string} [options.baseUrl]
+ * @param {string} [options.token]
+ * @param {string} [options.basicAuth] Optional `user:pass` for Basic-Auth-protected staging gateways
+ * @param {Record<string, string>} [options.extraHeaders]
+ * @param {typeof globalThis.fetch} [options.fetchImpl]
+ */
+export function createMakucutClient(options = {}) {
+  const baseUrl = String(options.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const token = options.token ? String(options.token).trim() : '';
+  const basicAuth = options.basicAuth ? String(options.basicAuth).trim() : '';
+  const extraHeaders = options.extraHeaders ?? {};
+  const fetchFn = options.fetchImpl ?? globalThis.fetch;
+
+  if (typeof fetchFn !== 'function') {
+    throw new Error('Fetch implementation is required (Node 22+ built-in fetch or custom fetchImpl).');
+  }
+
+  /**
+   * @param {string} path
+   * @param {object} [reqOptions]
+   * @param {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'} [reqOptions.method]
+   * @param {unknown} [reqOptions.body]
+   * @param {FormData} [reqOptions.formData]
+   * @param {number} [reqOptions.revision]
+   * @param {boolean|string} [reqOptions.idempotencyKey]
+   * @param {boolean} [reqOptions.auth] Set false for anonymous endpoints like manifest
+   * @param {Record<string, string>} [reqOptions.headers] Per-request headers (e.g. `Origin`)
+   */
+  async function request(path, reqOptions = {}) {
+    const method = reqOptions.method ?? 'GET';
+    const headers = new Headers();
+
+    for (const [k, v] of Object.entries(extraHeaders)) {
+      if (v !== undefined && v !== null && String(v) !== '') {
+        headers.set(k, String(v));
+      }
+    }
+
+    for (const [k, v] of Object.entries(reqOptions.headers ?? {})) {
+      if (v !== undefined && v !== null && String(v) !== '') {
+        headers.set(k, String(v));
+      }
+    }
+
+    const useAuth = reqOptions.auth !== false;
+    if (useAuth && token) {
+      // Never send duplicate Authorization headers; standard Makucut auth uses Bearer mc_dlg_*.
+      headers.set('Authorization', `Bearer ${token}`);
+      if (basicAuth && !headers.has('Proxy-Authorization')) {
+        const encoded = Buffer.from(basicAuth, 'utf8').toString('base64');
+        headers.set('Proxy-Authorization', `Basic ${encoded}`);
+      }
+    } else if (basicAuth && !headers.has('Authorization')) {
+      const encoded = Buffer.from(basicAuth, 'utf8').toString('base64');
+      headers.set('Authorization', `Basic ${encoded}`);
+    }
+
+    if (reqOptions.revision !== undefined && reqOptions.revision !== null) {
+      headers.set('If-Match', `"${reqOptions.revision}"`);
+    }
+
+    if (reqOptions.idempotencyKey) {
+      const key =
+        typeof reqOptions.idempotencyKey === 'string'
+          ? reqOptions.idempotencyKey
+          : `mc_${randomUUID().replace(/-/g, '')}`;
+      headers.set('Idempotency-Key', key);
+    }
+
+    /** @type {BodyInit | undefined} */
+    let bodyInit;
+    if (reqOptions.formData) {
+      bodyInit = reqOptions.formData;
+    } else if (reqOptions.body !== undefined) {
+      headers.set('Content-Type', 'application/json');
+      bodyInit = JSON.stringify(reqOptions.body);
+    }
+
+    const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+    const res = await fetchFn(url, {
+      method,
+      headers,
+      body: bodyInit,
+    });
+
+    if (res.status === 204) {
+      return { ok: true };
+    }
+
+    const text = await res.text();
+    let parsed = null;
+    if (text) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (!res.ok) {
+      const errBody =
+        parsed && typeof parsed === 'object' && 'error' in parsed && parsed.error
+          ? parsed.error
+          : { code: 'HTTP_ERROR', message: text || `Request failed with status ${res.status}` };
+      throw new MakucutApiError(res.status, errBody);
+    }
+
+    return parsed;
+  }
+
+  /**
+   * Builds a Blob from a local file path without loading base64 into model context.
+   * @param {string} filePath
+   */
+  async function readFileAsBlob(filePath) {
+    const bytes = await readFile(filePath);
+    const mimeType = inferMimeType(filePath);
+    const filename = basename(filePath);
+    return {
+      blob: new Blob([bytes], { type: mimeType }),
+      filename,
+      mimeType,
+      byteSize: bytes.byteLength,
+    };
+  }
+
+  /**
+   * @param {Record<string, unknown> | undefined} payload
+   * @param {number | undefined} revision
+   */
+  function withRevision(payload, revision) {
+    const base = payload && typeof payload === 'object' ? { ...payload } : {};
+    if (revision !== undefined && revision !== null) {
+      base.revision = revision;
+    }
+    return base;
+  }
+
+  const enc = (value) => encodeURIComponent(String(value));
+
+  /**
+   * Resolves the `Origin` header for checkout. The server validates it, so always
+   * send a normalized absolute origin and default to the API base URL origin.
+   * @param {string | undefined} origin
+   */
+  function resolveCheckoutOrigin(origin) {
+    const raw = origin !== undefined && origin !== null && String(origin).trim() ? String(origin).trim() : baseUrl;
+    let parsed;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error(`Invalid checkout origin: ${raw}`);
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error(`Invalid checkout origin: ${raw}`);
+    }
+    return parsed.origin;
+  }
+
+  /**
+   * Resolves an explicit revision or fetches the latest work revision automatically
+   * so direct upload commands never fail with a preventable 400 missing-revision error.
+   * @param {string} workId
+   * @param {number | undefined | null} revision
+   */
+  async function resolveRevision(workId, revision) {
+    if (revision !== undefined && revision !== null) {
+      return revision;
+    }
+    const res = await request(`/api/v1/works/${enc(workId)}`);
+    const latest = res?.work?.revision;
+    if (typeof latest !== 'number') {
+      throw new Error(`Unable to determine current revision for work ${workId}. Pass --revision explicitly.`);
+    }
+    return latest;
+  }
+
+  return {
+    // --- Discovery & Account ---
+    getManifest: () => request('/api/v1/agent/manifest', { auth: false }),
+    whoami: () => request('/api/v1/me'),
+    getPresets: () => request('/api/v1/presets'),
+    listWorks: () => request('/api/v1/works'),
+    getWork: (workId) => request(`/api/v1/works/${enc(workId)}`),
+    quote: (payload) => request('/api/v1/billing/quote', { method: 'POST', body: payload }),
+
+    // --- ASR Quota & Payments ---
+    getAsrQuota: () => request('/api/v1/billing/asr-quota'),
+    getPaymentsCatalog: () => request('/api/v1/payments/catalog'),
+    /**
+     * Creates a Creem checkout session. `Origin` is required by the server and
+     * defaults to the API base URL origin; a unique `Idempotency-Key` is generated.
+     * Returns `{ orderId, checkoutUrl }`.
+     *
+     * @param {{ sku: string, returnUrl?: string, origin?: string }} input
+     */
+    createCheckout: (input = {}) => {
+      const sku = typeof input.sku === 'string' ? input.sku.trim() : '';
+      if (!sku) {
+        throw new Error('createCheckout requires a non-empty sku.');
+      }
+      const returnUrl =
+        typeof input.returnUrl === 'string' && input.returnUrl.trim() ? input.returnUrl.trim() : '/me';
+      if (!returnUrl.startsWith('/') || returnUrl.startsWith('//')) {
+        throw new Error('createCheckout returnUrl must be a same-origin absolute path starting with a single "/".');
+      }
+      const origin = resolveCheckoutOrigin(input.origin);
+      return request('/api/v1/payments/checkout', {
+        method: 'POST',
+        idempotencyKey: true,
+        headers: { Origin: origin },
+        body: { sku, returnUrl },
+      });
+    },
+
+    // --- Works CRUD (0 Credits) ---
+    createWork: (payload) => request('/api/v1/works', { method: 'POST', body: payload }),
+    patchWork: (workId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}`, {
+        method: 'PATCH',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+    deleteWork: (workId) =>
+      request(`/api/v1/works/${enc(workId)}`, {
+        method: 'DELETE',
+      }),
+
+    // --- Units & Recipes (0 Credits) ---
+    createUnit: (workId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units`, {
+        method: 'POST',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+    patchUnit: (workId, unitId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}`, {
+        method: 'PATCH',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+    setRecipe: (workId, unitId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/recipe`, {
+        method: 'PATCH',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+
+    // --- Shots & Direct Media Upload (0 Credits) ---
+    createShot: (workId, unitId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots`, {
+        method: 'POST',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+    patchShot: (workId, unitId, shotId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/${enc(shotId)}`, {
+        method: 'PATCH',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+    uploadShotMedia: async (workId, unitId, shotId, filePath, opts = {}) => {
+      const revision = await resolveRevision(workId, opts.revision);
+      const { blob, filename } = await readFileAsBlob(filePath);
+      const fd = new FormData();
+      fd.set('file', blob, filename);
+      if (opts.slot) {
+        fd.set('slot', String(opts.slot));
+      }
+      fd.set('revision', String(revision));
+      return request(
+        `/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/${enc(shotId)}/upload`,
+        {
+          method: 'POST',
+          revision,
+          formData: fd,
+        },
+      );
+    },
+
+    // --- Assets & Audio Direct Upload (0 Credits) ---
+    createAsset: (workId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/assets`, {
+        method: 'POST',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+    uploadAssetFile: async (workId, assetId, filePath, opts = {}) => {
+      let revision = opts.revision;
+      let role = opts.role ?? opts.view;
+
+      if (!role && opts.kind) {
+        role = inferDefaultAssetRole(opts.kind);
+      }
+
+      // Single GET fallback if either revision or asset role needs auto-resolution.
+      if (revision === undefined || revision === null || !role) {
+        const workRes = await request(`/api/v1/works/${enc(workId)}`);
+        const workDoc = workRes?.work;
+        if (revision === undefined || revision === null) {
+          if (typeof workDoc?.revision !== 'number') {
+            throw new Error(`Unable to determine current revision for work ${workId}. Pass --revision explicitly.`);
+          }
+          revision = workDoc.revision;
+        }
+        if (!role) {
+          const asset = Array.isArray(workDoc?.assets)
+            ? workDoc.assets.find((item) => item?.id === assetId)
+            : null;
+          role = inferDefaultAssetRole(asset?.kind);
+        }
+      }
+
+      const { blob, filename } = await readFileAsBlob(filePath);
+      const fd = new FormData();
+      fd.set('role', String(role));
+      fd.set('revision', String(revision));
+      if (opts.replaceFileId) {
+        fd.set('replaceFileId', String(opts.replaceFileId));
+      }
+      fd.set('file', blob, filename);
+      return request(`/api/v1/works/${enc(workId)}/assets/${enc(assetId)}/upload`, {
+        method: 'POST',
+        revision,
+        formData: fd,
+      });
+    },
+    uploadAudioFile: async (workId, filePath, opts) => {
+      if (!opts || (opts.kind !== 'voice' && opts.kind !== 'bgm')) {
+        throw new Error('uploadAudioFile requires options.kind to be "voice" or "bgm".');
+      }
+      const revision = await resolveRevision(workId, opts.revision);
+      const { blob, filename } = await readFileAsBlob(filePath);
+      const fd = new FormData();
+      fd.set('kind', opts.kind);
+      fd.set('revision', String(revision));
+      fd.set('file', blob, filename);
+      return request(`/api/v1/works/${enc(workId)}/audio/upload`, {
+        method: 'POST',
+        revision,
+        formData: fd,
+      });
+    },
+
+    // --- Export, Candidate & Sharing (0 Credits) ---
+    exportVideoPack: async (workId, revision, payload = {}) => {
+      const resolvedRevision = await resolveRevision(workId, revision);
+      return request(`/api/v1/works/${enc(workId)}/export/video-pack`, {
+        method: 'POST',
+        revision: resolvedRevision,
+        idempotencyKey: true,
+        body: withRevision(payload, resolvedRevision),
+      });
+    },
+    submitCandidate: (workId, revision, payload = {}) =>
+      request(`/api/v1/works/${enc(workId)}/candidates`, {
+        method: 'POST',
+        revision,
+        idempotencyKey: true,
+        body: withRevision(payload, revision),
+      }),
+    updateSharing: (workId, payload) =>
+      request(`/api/v1/works/${enc(workId)}/sharing`, {
+        method: 'PATCH',
+        body: payload,
+      }),
+
+    // --- Platform Generation APIs (Credits / BYOK) ---
+    generateIdeas: (payload) =>
+      request('/api/v1/ideas/generate', {
+        method: 'POST',
+        idempotencyKey: true,
+        body: payload,
+      }),
+    refineOutline: (workId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/outline/refine`, {
+        method: 'POST',
+        revision,
+        idempotencyKey: true,
+        body: withRevision(payload, revision),
+      }),
+    splitUnits: (workId, revision, payload = {}) =>
+      request(`/api/v1/works/${enc(workId)}/split-units`, {
+        method: 'POST',
+        revision,
+        idempotencyKey: true,
+        body: withRevision(payload, revision),
+      }),
+    generateSubtitles: (workId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/subtitles/generate`, {
+        method: 'POST',
+        revision,
+        idempotencyKey: true,
+        body: withRevision(payload, revision),
+      }),
+    generateAssetsBatch: (workId, revision, payload = {}) =>
+      request(`/api/v1/works/${enc(workId)}/assets/generate-batch`, {
+        method: 'POST',
+        revision,
+        idempotencyKey: true,
+        body: withRevision(payload, revision),
+      }),
+    generateShots: (workId, unitId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/generate`, {
+        method: 'POST',
+        revision,
+        idempotencyKey: true,
+        body: withRevision(payload, revision),
+      }),
+    generateAudio: (workId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/audio/generate`, {
+        method: 'POST',
+        revision,
+        idempotencyKey: true,
+        body: withRevision(payload, revision),
+      }),
+
+    // --- Job Status & Safe Polling ---
+    getJob: (jobId) => request(`/api/v1/jobs/${enc(jobId)}`),
+
+    /**
+     * Polls a ProductionJob until terminal status or `pending_reconcile`.
+     * NEVER retries or re-submits on `pending_reconcile` — stops immediately so
+     * the caller can report the jobId to the user without risk of double-charging.
+     *
+     * @param {string} jobId
+     * @param {{ intervalMs?: number, timeoutMs?: number }} [pollOptions]
+     */
+    waitJob: async (jobId, pollOptions = {}) => {
+      const intervalMs = Math.max(10, Number(pollOptions.intervalMs ?? 2000));
+      const timeoutMs = Math.max(intervalMs, Number(pollOptions.timeoutMs ?? 300_000));
+      const deadline = Date.now() + timeoutMs;
+
+      while (true) {
+        const res = await request(`/api/v1/jobs/${enc(jobId)}`);
+        const job = res?.job ?? res;
+        const status = job?.status;
+
+        if (status === 'pending_reconcile') {
+          return {
+            job,
+            status,
+            terminal: false,
+            needsReconcile: true,
+            timedOut: false,
+            message:
+              'Job entered pending_reconcile. Stopped polling without retrying; report jobId to the user to reconcile in Studio.',
+          };
+        }
+
+        if (TERMINAL_JOB_STATUSES.has(status)) {
+          return {
+            job,
+            status,
+            terminal: true,
+            needsReconcile: false,
+            timedOut: false,
+          };
+        }
+
+        if (Date.now() >= deadline) {
+          return {
+            job,
+            status,
+            terminal: false,
+            needsReconcile: false,
+            timedOut: true,
+            message: `Timed out after ${timeoutMs}ms waiting for job ${jobId} (last status: ${status}).`,
+          };
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, intervalMs));
+      }
+    },
+  };
+}

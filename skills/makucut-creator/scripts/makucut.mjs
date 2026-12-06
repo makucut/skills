@@ -1,0 +1,557 @@
+#!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
+import process from 'node:process';
+import { createMakucutClient, DEFAULT_BASE_URL, MakucutApiError } from './makucut-client.mjs';
+
+const USAGE = `Makucut Creator CLI (zero-dependency Node ESM)
+
+Environment:
+  MAKUCUT_BASE_URL    API base URL (default: ${DEFAULT_BASE_URL})
+  MAKUCUT_TOKEN       Delegation token (mc_dlg_...) — never printed
+  MAKUCUT_BASIC_AUTH  Optional Basic Auth credentials (user:pass) for staging gateways
+
+Usage:
+  node "\${SKILL_DIR}/scripts/makucut.mjs" <command> [options]
+
+Discovery & Account:
+  manifest                                             GET /api/v1/agent/manifest
+  whoami                                               GET /api/v1/me
+  presets                                              GET /api/v1/presets
+  list-works                                           GET /api/v1/works
+  get-work --work-id <id>                              GET /api/v1/works/:workId
+  quote --json '{...}'                                 POST /api/v1/billing/quote
+  asr-quota                                            GET /api/v1/billing/asr-quota
+  payments-catalog                                     GET /api/v1/payments/catalog
+  create-checkout --sku <id> [--return-url /me] [--origin <url>]  POST /api/v1/payments/checkout
+
+Mode A — Direct Upload & Editing (0 Credits):
+  create-work --json '{"title":"...","genre":"other","directorStyle":"other"}'
+  patch-work --work-id <id> --revision <n> --json '{}' PATCH /api/v1/works/:workId
+  delete-work --work-id <id>                           DELETE /api/v1/works/:workId
+  create-unit --work-id <id> --revision <n> --json '{}'
+  patch-unit --work-id <id> --unit-id <id> --revision <n> --json '{}'
+  upsert-unit --work-id <id> [--unit-id <id>] --revision <n> --json '{}'
+  set-recipe --work-id <id> --unit-id <id> --revision <n> --json '{}'
+  create-shot --work-id <id> --unit-id <id> --revision <n> --json '{}'
+  patch-shot --work-id <id> --unit-id <id> --shot-id <id> --revision <n> --json '{}'
+  upsert-shot --work-id <id> --unit-id <id> [--shot-id <id>] --revision <n> --json '{}'
+  upload-shot --work-id <id> --unit-id <id> --shot-id <id> --file <path> [--slot referenceFrame|videoClip] [--revision <n>]
+  create-asset --work-id <id> --revision <n> --json '{}'
+  upload-asset --work-id <id> --asset-id <id> --file <path> [--role <role> | --view <view>] [--kind <kind>] [--revision <n>] [--replace-file-id <id>]
+  upload-audio --work-id <id> --kind voice|bgm --file <path> [--revision <n>]
+  export-video-pack --work-id <id> [--revision <n>] [--json '{}']
+  submit-candidate --work-id <id> --revision <n> [--json '{}']
+  update-sharing --work-id <id> [--visibility h5_only|public_materials|code_materials] [--allow-download] [--consent-confirmed] [--access-code <code>] [--json '{}']
+
+Mode B — Platform Generation API (Credits / BYOK):
+  generate-ideas --json '{"prompt":"...","genre":"other"}'
+  refine-outline --work-id <id> --revision <n> --json '{"instruction":"..."}'
+  split-units --work-id <id> --revision <n> [--json '{"targetUnitCount":4}']
+  generate-subtitles --work-id <id> --revision <n> --json '{"source":"outline|script|voice|video","language":"zh"}'
+    For source=video, include "video":{"unitId":"uni_...","shotId":"sht_..."} in the request JSON.
+  generate-assets --work-id <id> --revision <n> [--json '{"scope":"missing"}']
+  generate-shots --work-id <id> --unit-id <id> --revision <n> --json '{"mode":"storyboard_only|frames_only","scope":"missing"}'
+    Platform mode: run storyboard_only first, then frames_only. storyboard_and_frames is BYOK-only.
+  generate-audio --work-id <id> --revision <n> --json '{"kind":"voice|bgm","prompt":"..."}'
+    Timed voice JSON: {"kind":"voice","includeSubtitles":true,"scriptText":"..."}
+  get-job --job-id <id>
+  wait-job --job-id <id> [--interval-ms <ms>] [--timeout-ms <ms>]
+
+Payload & Output options:
+  --json '<json>'       Inline JSON object payload
+  --json-file <path>    Read JSON object payload from a file
+  --quiet               Print compact summary (id / revision / status) instead of full work payload
+  --select <dot.path>   Extract a single nested field (e.g. --select work.revision)
+`;
+
+/**
+ * Parses CLI flags into `{ flags, positionals }`.
+ * @param {string[]} argv
+ */
+function parseArgs(argv) {
+  /** @type {Record<string, string | boolean>} */
+  const flags = {};
+  /** @type {string[]} */
+  const positionals = [];
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--') {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    }
+    if (arg.startsWith('--')) {
+      const eqIdx = arg.indexOf('=');
+      if (eqIdx !== -1) {
+        flags[arg.slice(2, eqIdx)] = arg.slice(eqIdx + 1);
+      } else {
+        const key = arg.slice(2);
+        const next = argv[i + 1];
+        if (next !== undefined && !next.startsWith('--')) {
+          flags[key] = next;
+          i += 1;
+        } else {
+          flags[key] = true;
+        }
+      }
+    } else if (arg === '-h') {
+      flags.help = true;
+    } else {
+      positionals.push(arg);
+    }
+  }
+
+  return { flags, positionals };
+}
+
+/**
+ * @param {Record<string, string | boolean>} flags
+ * @param {string} name
+ * @param {string} [fallback]
+ */
+function requireFlag(flags, name, fallback) {
+  const val = flags[name] ?? fallback;
+  if (typeof val !== 'string' || !val.trim()) {
+    throw new Error(`Missing required option: --${name}`);
+  }
+  return val.trim();
+}
+
+/**
+ * @param {Record<string, string | boolean>} flags
+ * @param {boolean} required
+ */
+function parseRevision(flags, required = false) {
+  const raw = flags.revision;
+  if (raw === undefined || raw === false) {
+    if (required) throw new Error('Missing required option: --revision <positive integer>');
+    return undefined;
+  }
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num <= 0) {
+    throw new Error(`Invalid --revision value: ${String(raw)}`);
+  }
+  return num;
+}
+
+/**
+ * @param {Record<string, string | boolean>} flags
+ * @param {boolean} required
+ */
+async function readJsonPayload(flags, required = false) {
+  if (typeof flags['json-file'] === 'string') {
+    const raw = await readFile(flags['json-file'], 'utf8');
+    return JSON.parse(raw);
+  }
+  if (typeof flags.json === 'string') {
+    return JSON.parse(flags.json);
+  }
+  if (required) {
+    throw new Error('Missing JSON payload: pass --json \'{...}\' or --json-file <path>');
+  }
+  return {};
+}
+
+/**
+ * Parses a boolean CLI flag (`--flag`, `--flag=true`, `--flag=false`).
+ * @param {string | boolean | undefined} raw
+ * @returns {boolean | undefined}
+ */
+function parseOptionalBool(raw) {
+  if (raw === undefined) return undefined;
+  if (typeof raw === 'boolean') return raw;
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1' || normalized === 'yes') return true;
+  if (normalized === 'false' || normalized === '0' || normalized === 'no') return false;
+  throw new Error(`Invalid boolean flag value: ${raw}`);
+}
+
+/**
+ * Extracts a dot-separated path (e.g. `work.revision`) from an object.
+ * @param {unknown} obj
+ * @param {string} pathExpr
+ */
+function selectPath(obj, pathExpr) {
+  const parts = pathExpr.split('.').filter(Boolean);
+  /** @type {any} */
+  let cur = obj;
+  for (const part of parts) {
+    if (cur === null || cur === undefined || typeof cur !== 'object') {
+      return undefined;
+    }
+    cur = cur[part];
+  }
+  return cur;
+}
+
+/**
+ * Builds a concise context-friendly summary for `--quiet`.
+ * @param {unknown} result
+ */
+function summarizeResult(result) {
+  if (!result || typeof result !== 'object') return result;
+  /** @type {Record<string, any>} */
+  const r = result;
+  if (r.work && typeof r.work === 'object') {
+    return {
+      workId: r.work.id,
+      revision: r.work.revision,
+      status: r.work.status,
+      units: Array.isArray(r.work.units) ? r.work.units.length : undefined,
+      assets: Array.isArray(r.work.assets) ? r.work.assets.length : undefined,
+    };
+  }
+  if (r.job && typeof r.job === 'object') {
+    return {
+      jobId: r.job.id,
+      status: r.job.status,
+      ...(r.replayed !== undefined ? { replayed: r.replayed } : {}),
+    };
+  }
+  if (r.release && typeof r.release === 'object') {
+    return {
+      releaseId: r.release.releaseId,
+      previewUrl: r.release.previewUrl,
+      deduplicated: r.deduplicated,
+    };
+  }
+  if (r.sharing && typeof r.sharing === 'object') {
+    return {
+      shareId: r.sharing.shareId,
+      visibility: r.sharing.visibility,
+      playUrl: r.sharing.playUrl,
+      materialsUrl: r.sharing.materialsUrl,
+    };
+  }
+  if (r.orderId && r.checkoutUrl) {
+    return { orderId: r.orderId, checkoutUrl: r.checkoutUrl };
+  }
+  return r;
+}
+
+async function main() {
+  const [command, ...rest] = process.argv.slice(2);
+
+  if (!command || command === '--help' || command === '-h' || command === 'help') {
+    process.stdout.write(USAGE);
+    return;
+  }
+
+  const { flags, positionals } = parseArgs(rest);
+  if (flags.help) {
+    process.stdout.write(USAGE);
+    return;
+  }
+
+  const client = createMakucutClient({
+    baseUrl:
+      (typeof flags['base-url'] === 'string' && flags['base-url']) ||
+      process.env.MAKUCUT_BASE_URL ||
+      DEFAULT_BASE_URL,
+    token: process.env.MAKUCUT_TOKEN || '',
+    basicAuth: process.env.MAKUCUT_BASIC_AUTH || '',
+  });
+
+  let result;
+
+  switch (command) {
+    case 'manifest':
+      result = await client.getManifest();
+      break;
+    case 'whoami':
+      result = await client.whoami();
+      break;
+    case 'presets':
+      result = await client.getPresets();
+      break;
+    case 'list-works':
+      result = await client.listWorks();
+      break;
+    case 'get-work': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      result = await client.getWork(workId);
+      break;
+    }
+    case 'quote': {
+      const payload = await readJsonPayload(flags, true);
+      result = await client.quote(payload);
+      break;
+    }
+    case 'asr-quota': {
+      result = await client.getAsrQuota();
+      break;
+    }
+    case 'payments-catalog': {
+      result = await client.getPaymentsCatalog();
+      break;
+    }
+    case 'create-checkout': {
+      const sku = requireFlag(flags, 'sku');
+      const returnUrl =
+        typeof flags['return-url'] === 'string' && flags['return-url'].trim()
+          ? flags['return-url'].trim()
+          : '/me';
+      const origin = typeof flags.origin === 'string' && flags.origin.trim() ? flags.origin.trim() : undefined;
+      result = await client.createCheckout({ sku, returnUrl, origin });
+      break;
+    }
+    case 'create-work': {
+      const payload = await readJsonPayload(flags, true);
+      result = await client.createWork(payload);
+      break;
+    }
+    case 'patch-work': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.patchWork(workId, revision, payload);
+      break;
+    }
+    case 'delete-work': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      result = await client.deleteWork(workId);
+      break;
+    }
+    case 'create-unit': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.createUnit(workId, revision, payload);
+      break;
+    }
+    case 'patch-unit': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.patchUnit(workId, unitId, revision, payload);
+      break;
+    }
+    case 'upsert-unit': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = typeof flags['unit-id'] === 'string' ? flags['unit-id'].trim() : '';
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = unitId
+        ? await client.patchUnit(workId, unitId, revision, payload)
+        : await client.createUnit(workId, revision, payload);
+      break;
+    }
+    case 'set-recipe': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.setRecipe(workId, unitId, revision, payload);
+      break;
+    }
+    case 'create-shot': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.createShot(workId, unitId, revision, payload);
+      break;
+    }
+    case 'patch-shot': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const shotId = requireFlag(flags, 'shot-id', positionals[2]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.patchShot(workId, unitId, shotId, revision, payload);
+      break;
+    }
+    case 'upsert-shot': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const shotId = typeof flags['shot-id'] === 'string' ? flags['shot-id'].trim() : '';
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = shotId
+        ? await client.patchShot(workId, unitId, shotId, revision, payload)
+        : await client.createShot(workId, unitId, revision, payload);
+      break;
+    }
+    case 'upload-shot': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const shotId = requireFlag(flags, 'shot-id', positionals[2]);
+      const filePath = requireFlag(flags, 'file');
+      const revision = parseRevision(flags, false);
+      const slot = typeof flags.slot === 'string' ? flags.slot.trim() : undefined;
+      result = await client.uploadShotMedia(workId, unitId, shotId, filePath, { revision, slot });
+      break;
+    }
+    case 'create-asset': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.createAsset(workId, revision, payload);
+      break;
+    }
+    case 'upload-asset': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const assetId = requireFlag(flags, 'asset-id', positionals[1]);
+      const filePath = requireFlag(flags, 'file');
+      const revision = parseRevision(flags, false);
+      const role = typeof flags.role === 'string' ? flags.role.trim() : undefined;
+      const view = typeof flags.view === 'string' ? flags.view.trim() : undefined;
+      const kind = typeof flags.kind === 'string' ? flags.kind.trim() : undefined;
+      const replaceFileId =
+        typeof flags['replace-file-id'] === 'string' ? flags['replace-file-id'].trim() : undefined;
+      result = await client.uploadAssetFile(workId, assetId, filePath, {
+        revision,
+        role,
+        view,
+        kind,
+        replaceFileId,
+      });
+      break;
+    }
+    case 'upload-audio': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const kind = requireFlag(flags, 'kind');
+      const filePath = requireFlag(flags, 'file');
+      const revision = parseRevision(flags, false);
+      result = await client.uploadAudioFile(workId, filePath, { kind, revision });
+      break;
+    }
+    case 'export-video-pack': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, false);
+      const payload = await readJsonPayload(flags, false);
+      result = await client.exportVideoPack(workId, revision, payload);
+      break;
+    }
+    case 'submit-candidate': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, false);
+      result = await client.submitCandidate(workId, revision, payload);
+      break;
+    }
+    case 'update-sharing': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const hasJson = typeof flags.json === 'string' || typeof flags['json-file'] === 'string';
+      const basePayload = hasJson ? await readJsonPayload(flags, true) : {};
+      const payload = { ...basePayload };
+      if (typeof flags.visibility === 'string' && flags.visibility.trim()) {
+        payload.visibility = flags.visibility.trim();
+      }
+      const allowDownload = parseOptionalBool(flags['allow-download']);
+      if (allowDownload !== undefined) {
+        payload.allowDownloadAndCopy = allowDownload;
+      } else if (!hasJson && payload.allowDownloadAndCopy === undefined) {
+        payload.allowDownloadAndCopy = false;
+      }
+      const consentConfirmed = parseOptionalBool(flags['consent-confirmed']);
+      if (consentConfirmed !== undefined) {
+        payload.consentConfirmed = consentConfirmed;
+      }
+      if (typeof flags['access-code'] === 'string' && flags['access-code'].trim()) {
+        payload.accessCode = flags['access-code'].trim();
+      }
+      if (!payload.visibility) {
+        throw new Error(
+          'Missing sharing visibility: pass --visibility h5_only|public_materials|code_materials or --json \'{...}\'',
+        );
+      }
+      result = await client.updateSharing(workId, payload);
+      break;
+    }
+    case 'generate-ideas': {
+      const payload = await readJsonPayload(flags, true);
+      result = await client.generateIdeas(payload);
+      break;
+    }
+    case 'refine-outline': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.refineOutline(workId, revision, payload);
+      break;
+    }
+    case 'split-units': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, false);
+      result = await client.splitUnits(workId, revision, payload);
+      break;
+    }
+    case 'generate-subtitles': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.generateSubtitles(workId, revision, payload);
+      break;
+    }
+    case 'generate-assets': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, false);
+      result = await client.generateAssetsBatch(workId, revision, payload);
+      break;
+    }
+    case 'generate-shots': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.generateShots(workId, unitId, revision, payload);
+      break;
+    }
+    case 'generate-audio': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.generateAudio(workId, revision, payload);
+      break;
+    }
+    case 'get-job': {
+      const jobId = requireFlag(flags, 'job-id', positionals[0]);
+      result = await client.getJob(jobId);
+      break;
+    }
+    case 'wait-job': {
+      const jobId = requireFlag(flags, 'job-id', positionals[0]);
+      const intervalMs = flags['interval-ms'] ? Number(flags['interval-ms']) : undefined;
+      const timeoutMs = flags['timeout-ms'] ? Number(flags['timeout-ms']) : undefined;
+      result = await client.waitJob(jobId, { intervalMs, timeoutMs });
+      break;
+    }
+    default:
+      throw new Error(`Unknown command: ${command}. Run with --help to see available commands.`);
+  }
+
+  if (typeof flags.select === 'string' && flags.select.trim()) {
+    const selected = selectPath(result, flags.select.trim());
+    if (selected === undefined) {
+      process.stdout.write('null\n');
+    } else if (typeof selected === 'string' || typeof selected === 'number' || typeof selected === 'boolean') {
+      process.stdout.write(`${String(selected)}\n`);
+    } else {
+      process.stdout.write(`${JSON.stringify(selected, null, 2)}\n`);
+    }
+  } else if (flags.quiet) {
+    process.stdout.write(`${JSON.stringify(summarizeResult(result), null, 2)}\n`);
+  } else {
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  }
+  if (command === 'wait-job' && result && (result.needsReconcile || result.timedOut || result.status === 'failed')) {
+    process.exitCode = 2;
+  }
+}
+
+main().catch((err) => {
+  if (err instanceof MakucutApiError) {
+    process.stderr.write(
+      `[MakucutApiError ${err.status} ${err.code}] ${err.message}${
+        Object.keys(err.context).length > 0 ? ` ${JSON.stringify(err.context)}` : ''
+      }\n`,
+    );
+  } else {
+    process.stderr.write(`[Error] ${err instanceof Error ? err.message : String(err)}\n`);
+  }
+  process.exitCode = 1;
+});
