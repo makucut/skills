@@ -1,6 +1,6 @@
 # Makucut Studio Skills
 
-Makucut（码酷卡）Studio 的 Agent Skills 集合。当前包含：
+Makucut（码酷卡）Studio 的 Agent Skills 集合。本仓库只包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。当前包含：
 
 | Skill | 用途 |
 | --- | --- |
@@ -11,20 +11,20 @@ Makucut（码酷卡）Studio 的 Agent Skills 集合。当前包含：
 需要 Node.js 22+。在项目目录运行：
 
 ```bash
-npx skills add jacobcy/makucut-studio
+npx skills add makucut/makucut-studio
 ```
 
 按提示选择 `makucut-creator` 和目标 Agent。常用的非交互写法：
 
 ```bash
 # 安装到当前项目，指定 OpenCode
-npx skills add jacobcy/makucut-studio --skill makucut-creator -a opencode -y
+npx skills add makucut/makucut-studio --skill makucut-creator -a opencode -y
 
 # 安装到用户目录，所有项目可用
-npx skills add jacobcy/makucut-studio --skill makucut-creator -g -a opencode -y
+npx skills add makucut/makucut-studio --skill makucut-creator -g -a opencode -y
 
 # 只查看仓库里有哪些 skill
-npx skills add jacobcy/makucut-studio --list
+npx skills add makucut/makucut-studio --list
 ```
 
 安装后技能位于对应 Agent 的技能目录，例如 `.agents/skills/makucut-creator` 或 `~/.config/opencode/skills/makucut-creator`。以 `SKILL.md` 实际所在目录作为 `SKILL_DIR`。

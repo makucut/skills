@@ -12,7 +12,7 @@ Makucut 为已有自动化流程的 API 客户提供统一的作品、素材、�
 
 ## 获取 Skill、脚本路径与环境变量认证
 
-- **推荐安装**（可更新）：`npx skills add jacobcy/makucut-studio`，选择 `makucut-creator`；加 `-g` 可安装到用户目录。安装后以实际技能目录作为 `SKILL_DIR`。
+- **推荐安装**（可更新）：`npx skills add makucut/makucut-studio`，选择 `makucut-creator`；加 `-g` 可安装到用户目录。安装后以实际技能目录作为 `SKILL_DIR`。
 - **在线安装包（备用）**：`GET ${MAKUCUT_BASE_URL}/api/v1/agent/skill.zip`（或直接读取 `${MAKUCUT_BASE_URL}/api/v1/agent/skill/SKILL.md`）
 - **脚本路径约定**：令 `SKILL_DIR` 为当前 `SKILL.md` 所在的技能根目录（切勿假设当前工作目录 `cwd` 就是技能目录）。所有命令均通过零依赖 Node 22+ 脚本执行：
 
