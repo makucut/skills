@@ -1,35 +1,35 @@
-# Makucut `work.json` 数据格式、分享与接口速查
+# Makucut `work.json` format, sharing, and API quick reference
 
-本文是给外部 Agent 在「自带生成（模式 A）」与「平台生成（模式 B）」中读写 Makucut 作品的精简字段参考。动态枚举与最新端点请始终以 `GET /api/v1/agent/manifest`（`node "${SKILL_DIR}/scripts/makucut.mjs" manifest`）返回为准。
+This is a compact field reference for external agents that read and write Makucut works in **bring-your-own-generation (Mode A)** and **platform generation (Mode B)**. Always treat the live values from `GET /api/v1/agent/manifest` (`node "${SKILL_DIR}/scripts/makucut.mjs" manifest`) as authoritative for enums and endpoints.
 
 ---
 
-## 1. 作品顶层结构（`schemaVersion: 1`）
+## 1. Work top-level structure (`schemaVersion: 1`)
 
-| 字段 | 类型 / 取值 | 说明 |
+| Field | Type / values | Notes |
 | --- | --- | --- |
-| `schemaVersion` | `1` | 固定为 `1` |
-| `id` | `wrk_<8-32 chars>` | 作品 ID（服务端生成） |
-| `revision` | 正整数 | 乐观锁版本号，每次写操作递增 |
-| `title` | `string` (1–120 字) | **创建必填**：作品标题 |
-| `mode` | `"watch"` | 当前开放观看型作品（`"interactive"` 暂未上线，调用会返回 `501`） |
-| `subType` | `"mv" \| "narration" \| "hook" \| null` | 观看型子类；缺省可用 `"narration"` |
-| `workflowOrder` | `"audio_first" \| "video_first"` | 制作顺序：先音后画（默认）或先画后音 |
-| `genre` | `string` | **创建必填（无服务端默认）**：题材 ID，未知或自定义可直接传 `"other"` |
-| `directorStyle` | `string` | **创建必填（无服务端默认）**：风格 ID，未知或自定义可直接传 `"other"` |
-| `aspectRatio` | `"9:16" \| "16:9" \| "1:1"` | 画幅，默认 `"9:16"` |
-| `outline` | `{ hook, progression, ending, notes }` | 作品大纲四段文本 |
-| `audioMaster` | `AudioMaster` | 主配音、全剧 BGM 与字幕总控 |
-| `assets` | `AssetCard[]` | 作品素材卡集合 |
-| `units` | `ProductionUnit[]` | 制作单元与分镜序列 |
+| `schemaVersion` | `1` | Fixed at `1` |
+| `id` | `wrk_<8-32 chars>` | Work ID (server-generated) |
+| `revision` | positive integer | Optimistic-lock version; increments on every write |
+| `title` | `string` (1–120 chars) | **Required on create**: work title |
+| `mode` | `"watch"` | Watch-mode works are the only active mode (`"interactive"` is not live and returns `501`) |
+| `subType` | `"mv" \| "narration" \| "hook" \| null` | Watch sub-type; `"narration"` is a safe default |
+| `workflowOrder` | `"audio_first" \| "video_first"` | Production order: audio-first (default) or video-first |
+| `genre` | `string` | **Required on create (no server default)**: genre ID; use `"other"` for unknown or custom values |
+| `directorStyle` | `string` | **Required on create (no server default)**: style ID; use `"other"` for unknown or custom values |
+| `aspectRatio` | `"9:16" \| "16:9" \| "1:1"` | Frame ratio; defaults to `"9:16"` |
+| `outline` | `{ hook, progression, ending, notes }` | Four-part work outline |
+| `audioMaster` | `AudioMaster` | Main voiceover, full-work BGM, and subtitle controls |
+| `assets` | `AssetCard[]` | Work asset cards |
+| `units` | `ProductionUnit[]` | Production units and shot sequences |
 
-### 安全兜底策略（`"other"` Fallback）
+### Safe fallback (`"other"`)
 
-`create-work` 要求显式传入 `title`、`genre` 与 `directorStyle`。当外部 Agent 传入未列入平台预设列表的 `genre`、`directorStyle` 或 `unit.recipe.presetId` 时，服务端不会因枚举不匹配返回 `400`，而是自动归一到安全兜底值 `"other"`（并在允许的备注字段中保留自定义说明）。
+`create-work` requires explicit `title`, `genre`, and `directorStyle`. If an external agent sends a `genre`, `directorStyle`, or `unit.recipe.presetId` that is not in the platform presets, the server does not return `400` for an enum mismatch. It normalizes the value to the safe fallback `"other"` and keeps the custom description in an allowed notes field.
 
 ---
 
-## 2. `audioMaster`（配音 / BGM / 字幕）
+## 2. `audioMaster` (voiceover / BGM / subtitles)
 
 ```json
 {
@@ -50,13 +50,13 @@
   },
   "subtitles": {
     "enabled": true,
-    "scriptText": "第一句台词\n第二句台词",
+    "scriptText": "First line\nSecond line",
     "cues": [
       {
         "id": "cue_01JFK9A0B1C2D3E4",
         "startMs": 0,
         "endMs": 3000,
-        "text": "第一句台词",
+        "text": "First line",
         "unitId": "uni_01JFK9A0B1C2D3E4"
       }
     ]
@@ -64,54 +64,55 @@
 }
 ```
 
-关键约束：
-- **关闭 BGM（`noBgm`）**：将 `audioMaster.bgm.enabled` 设为 `false`。
-- **关闭字幕（`noSubtitles`）**：将 `audioMaster.subtitles.enabled` 设为 `false`。
-- **BGM 淡入淡出与音量**：`fadeInMs` / `fadeOutMs` 为非负整数毫秒，`volume` 为 `0`–`100` 整数。
-- **字幕时间轴 `cues[]`**：
-  - `id` 需符合 `cue_<8-32 chars>`；
-  - `startMs >= 0` 且 `endMs > startMs`；
-  - `text` 长度 1–200 字符；
-  - 列表必须按 `startMs` 升序排列且不可重叠（后一条 `startMs >= 前一条 endMs`）。
+Key constraints:
+
+- **Disable BGM (`noBgm`)**: set `audioMaster.bgm.enabled` to `false`.
+- **Disable subtitles (`noSubtitles`)**: set `audioMaster.subtitles.enabled` to `false`.
+- **BGM fades and volume**: `fadeInMs` / `fadeOutMs` are non-negative integer milliseconds; `volume` is an integer from `0` to `100`.
+- **Subtitle timeline `cues[]`**:
+  - `id` must match `cue_<8-32 chars>`;
+  - `startMs >= 0` and `endMs > startMs`;
+  - `text` is 1–200 characters;
+  - the list must be sorted by ascending `startMs` and must not overlap (each `startMs >=` the previous `endMs`).
 
 ---
 
-### 2a. 字幕写入与对齐
+### 2a. Subtitles and alignment
 
-- **自带准确时间戳**。清单 `features.externalSubtitleCuesSupported` 为真时，用 `patch-work` 更新 `audioMaster.subtitles`，可同时提交 `enabled`、`scriptText` 和 `cues`。传入 `cues` 替换整部时间轴，按前述 Cue 规则校验，最多 5000 条。此操作 0 平台积分，单位为毫秒。
-- **自行按镜头排字幕**。已有文稿时用 `generate-subtitles` 的 `source: "script"`，有分镜时按镜头分配时间，0 平台积分。同步响应为 `{ subtitles, revision }`，可回读后调整 Cue 并写回。
-- **从口播稿一次生成配音和字幕**。用 `generate-audio`，传 `kind: "voice"`、`includeSubtitles: true`、`scriptText`。音轨和 Cue 在同一修订版本写入。可省略 `voicePresetId` 使用默认音色，或传入所用地域支持时间戳的 CosyVoice 音色 ID。
-- **已有录音转字幕**。上传独立配音，再用 `generate-subtitles` 的 `source: "voice"`。已有原稿时可用 `preserveScriptText: true` 保留它，有时间的 Cue 仍来自录音识别。没有原稿会写入识别文字。
-- **配音生成**使用 `voice_line` 报价（平台积分或百炼 BYOK，1 积分/条）；**ASR 转字幕**不扣积分，但消耗账户 ASR 次数（见 2b）。两者都返回 `202 { job, replayed }`，用 `wait-job` 等成功，再用 `get-work --select work.audioMaster` 读取。生成的 MP3 可用作品授权访问 `GET /api/v1/works/:workId/media/<voice.file.fileId>.mp3`。
-- SRT 可转换为 Cue 导入或用于独立渲染。合并多段语音时，应先把每段时间戳换算到总时间轴，处理相邻重叠。
+- **Bring exact timestamps.** When the manifest's `features.externalSubtitleCuesSupported` is true, update `audioMaster.subtitles` with `patch-work`, optionally including `enabled`, `scriptText`, and `cues`. Passing `cues` replaces the full timeline and validates against the cue rules; up to 5,000 cues are allowed. This costs 0 platform credits and uses milliseconds.
+- **Assign subtitles by shot yourself.** If you already have a script, call `generate-subtitles` with `source: "script"`; when shots exist, time is assigned per shot at 0 platform credits. The synchronous response is `{ subtitles, revision }`; read it back, adjust cues, and write them again.
+- **Generate voiceover and subtitles in one call.** Use `generate-audio` with `kind: "voice"`, `includeSubtitles: true`, and `scriptText`. The audio track and cues are written in the same revision. Omit `voicePresetId` for the default voice, or pass a CosyVoice voice ID that supports timestamps in the selected region.
+- **Transcribe an existing recording.** Upload a separate voiceover, then call `generate-subtitles` with `source: "voice"`. Add `preserveScriptText: true` to keep an existing script; timed cues still come from the recording. If no script exists, recognized text is written.
+- **Voice generation** is quoted as `voice_line` (platform credits or DashScope BYOK, 1 credit per line). **ASR transcription** costs no credits but consumes the account's ASR quota (see 2b). Both return `202 { job, replayed }`; use `wait-job` until success, then read `get-work --select work.audioMaster`. Generated MP3 files are available at `GET /api/v1/works/:workId/media/<voice.file.fileId>.mp3` with work authorization.
+- SRT can be converted to cues for import or standalone rendering. When merging multiple voice segments, convert each segment's timestamps to the global timeline first and resolve adjacent overlaps.
 
 ```json
 {
   "audioMaster": {
     "subtitles": {
       "enabled": true,
-      "scriptText": "钥匙在柜上。",
-      "cues": [{ "id": "cue_import0001", "startMs": 100, "endMs": 1600, "text": "钥匙在柜上。" }]
+      "scriptText": "The key is on the cabinet.",
+      "cues": [{ "id": "cue_import0001", "startMs": 100, "endMs": 1600, "text": "The key is on the cabinet." }]
     }
   }
 }
 ```
 
-### 2b. ASR 次数、`402` 与积分包购买
+### 2b. ASR quota, `402`, and credit packs
 
-转字幕（`generate-subtitles` 的 `source: "voice"` / `"video"`）调用第三方云端 ASR，**不扣平台积分，但消耗账户累计 ASR 次数**：
+Subtitle transcription (`generate-subtitles` with `source: "voice"` / `"video"`) calls a third-party cloud ASR service. It **does not consume platform credits, but consumes cumulative ASR quota**:
 
-- 每个账号免费 10 次；之后按实际支付的美元金额折算，每 US$1 的积分包购买增加 7 次。
-- 次数累计、不按日重置；先消耗免费次数，再消耗购买次数。BYOK 与平台模式都会消耗该次数；委托令牌仍需 `voice_line` 能力。
-- **不要轮询或主动展示剩余次数**。Studio 网页不会主动显示，Agent 也不应在正常流程中查询或在交付总结中汇报。只有用户主动询问剩余次数或排查 `402` 时才查询。
+- Each account gets 10 free uses. After that, every US$1 of credit-pack purchases adds 7 uses, based on the actual USD amount paid.
+- Quota is cumulative and does not reset daily. Free uses are consumed before purchased uses. Both BYOK and platform mode consume this quota; the delegation token still needs the `voice_line` capability.
+- **Do not poll or proactively show the remaining quota.** Studio does not show it proactively, and agents must not query it during normal flow or report it in delivery summaries. Query it only when the user explicitly asks or when diagnosing a `402`.
 
-查询命令：
+Query command:
 
 ```bash
 node "${SKILL_DIR}/scripts/makucut.mjs" asr-quota
 ```
 
-对应 `GET /api/v1/billing/asr-quota`，响应示例：
+This maps to `GET /api/v1/billing/asr-quota`. Example response:
 
 ```json
 {
@@ -124,7 +125,7 @@ node "${SKILL_DIR}/scripts/makucut.mjs" asr-quota
 }
 ```
 
-次数耗尽时，`POST /api/v1/works/:workId/subtitles/generate` 返回 `402 INSUFFICIENT_CREDITS`，错误上下文包含 `reason`、`feature`、`freeRemaining`、`paidRemaining`、`catalogEndpoint` 与 `checkoutEndpoint`：
+When quota is exhausted, `POST /api/v1/works/:workId/subtitles/generate` returns `402 INSUFFICIENT_CREDITS`. The error context includes `reason`, `feature`, `freeRemaining`, `paidRemaining`, `catalogEndpoint`, and `checkoutEndpoint`:
 
 ```json
 {
@@ -141,161 +142,167 @@ node "${SKILL_DIR}/scripts/makucut.mjs" asr-quota
 }
 ```
 
-此时应告知用户「ASR 转字幕次数已到限额，购买积分包后可恢复额度。」并可直接使用错误上下文里的 `catalogEndpoint` 与 `checkoutEndpoint`；不要自动重试同一请求。需要购买时：
+Tell the user that the ASR subtitle quota is exhausted and that purchasing a credit pack restores it. You can use the `catalogEndpoint` and `checkoutEndpoint` from the error context. Do not automatically retry the same request. To purchase:
 
 ```bash
 node "${SKILL_DIR}/scripts/makucut.mjs" payments-catalog
 node "${SKILL_DIR}/scripts/makucut.mjs" create-checkout --sku <id> --return-url /me
 ```
 
-- `payments-catalog` → `GET /api/v1/payments/catalog`，返回 `{ enabled, skus }`；每个 SKU 含 `id`、`label`、`credits`、`amountCents`、`currency`。
-- `create-checkout` → `POST /api/v1/payments/checkout`，请求体 `{ "sku": "<id>", "returnUrl": "/me" }`，请求头自动携带 `Idempotency-Key` 与 `Origin`（默认当前 API 站点 origin，可用 `--origin <url>` 覆盖）；返回 `{ orderId, checkoutUrl }`。
-- 把 `checkoutUrl` 交给用户在浏览器自行完成支付。**不得自动化支付，也不得索要或代填银行卡信息。**
+- `payments-catalog` → `GET /api/v1/payments/catalog`, returns `{ enabled, skus }`; each SKU contains `id`, `label`, `credits`, `amountCents`, and `currency`.
+- `create-checkout` → `POST /api/v1/payments/checkout` with body `{ "sku": "<id>", "returnUrl": "/me" }`. The CLI automatically adds `Idempotency-Key` and `Origin` (defaults to the current API origin; override with `--origin <url>`). It returns `{ orderId, checkoutUrl }`.
+- Give `checkoutUrl` to the user and let them pay in the browser. **Never automate payment, and never ask for or fill in card details.**
 
-## 3. `assets[]`（素材卡）
+> The API may return localized error messages. Treat `code`, `reason`, and the other structured context fields as authoritative.
 
-`assets[]` **仅允许 4 种 `kind`**：
-- `character`（角色）
-- `scene`（场景）
-- `prop`（道具）
-- `sfx`（音效）
+## 3. `assets[]` (asset cards)
 
-> **重要**：**绝对禁止**创建 `kind: "bgm"` 的素材卡。背景音乐统一通过 `audioMaster.bgm`（全剧）或 `unit.bgmOverride`（单元覆盖）管理。
+`assets[]` allows **only four `kind` values**:
 
-不同 `kind` 上传文件时允许的 `role`（CLI 可用 `--role` 或 `--view`；若省略 `--role`，CLI 会自动按 `asset.kind` 推断默认角色）：
+- `character`
+- `scene`
+- `prop`
+- `sfx`
 
-| `asset.kind` | 允许的 `role` | CLI 默认推断 `role` | 文件类型 |
+> **Important:** **Never** create a `kind: "bgm"` asset card. Background music is managed by `audioMaster.bgm` (full work) or `unit.bgmOverride` (unit override).
+
+Allowed `role` values when uploading files for each `kind` (the CLI accepts `--role` or `--view`; when `--role` is omitted, it infers the default from `asset.kind`):
+
+| `asset.kind` | Allowed `role` | CLI default `role` | File types |
 | --- | --- | --- | --- |
-| `character` | `front`、`side`、`back` | `front` | 图片（PNG / JPEG / WebP） |
-| `scene` | `primary`、`extra` | `primary` | 图片（PNG / JPEG / WebP） |
-| `prop` | `primary` | `primary` | 图片（PNG / JPEG / WebP） |
-| `sfx` | `audio` | `audio` | 音频（单条音效 ≤ 30 秒） |
+| `character` | `front`, `side`, `back` | `front` | Images (PNG / JPEG / WebP) |
+| `scene` | `primary`, `extra` | `primary` | Images (PNG / JPEG / WebP) |
+| `prop` | `primary` | `primary` | Images (PNG / JPEG / WebP) |
+| `sfx` | `audio` | `audio` | Audio (single effect ≤ 30 seconds) |
 
 ---
 
-## 4. `units[]`（制作单元）与 `shots[]`（分镜）
+## 4. `units[]` (production units) and `shots[]` (shots)
 
-### 制作单元（`ProductionUnit`）
+### Production unit (`ProductionUnit`)
 
-- `id`：`uni_*`
-- `title`：单元标题（1–120 字）
-- `outline`：本段大纲
-- `script`：本段台词 / 口播文案
-- `recipe`：`{ presetId: string | null, customNote: string }`（单层画面配方；自定义配方使用 `presetId: null`，未知 ID 也按自定义处理）
-- `bgmOverride`：`{ mode: "inherit" | "custom" | "mute", file: MediaFileRef | null, fadeInMs, fadeOutMs, volume }`
-- `nodeType`：当前固定 `"watch"`，`flow: { nodeType: "watch", nextUnitId: string | null }`
+- `id`: `uni_*`
+- `title`: unit title (1–120 chars)
+- `outline`: outline for this segment
+- `script`: dialogue / voiceover script for this segment
+- `recipe`: `{ presetId: string | null, customNote: string }` (single-layer visual recipe; custom recipes use `presetId: null`, and unknown IDs are treated as custom)
+- `bgmOverride`: `{ mode: "inherit" | "custom" | "mute", file: MediaFileRef | null, fadeInMs, fadeOutMs, volume }`
+- `nodeType`: currently fixed to `"watch"`; `flow: { nodeType: "watch", nextUnitId: string | null }`
 
-### 分镜（`Shot`）
+### Shot (`Shot`)
 
-- `id`：`sht_*`
-- `title`：分镜标题（≤ 120 字）
-- `startMs` / `endMs`：非负整数毫秒，且严格满足 `endMs > startMs`
-- `visualNotes`：画面说明
-- `params`：
+- `id`: `sht_*`
+- `title`: shot title (≤ 120 chars)
+- `startMs` / `endMs`: non-negative integer milliseconds, strictly `endMs > startMs`
+- `visualNotes`: visual description
+- `params`:
   ```json
   {
-    "action": "主体动作",
-    "framing": "景别",
-    "camera": "镜头运动",
-    "color": "色调",
-    "lighting": "光线",
+    "action": "subject action",
+    "framing": "framing",
+    "camera": "camera movement",
+    "color": "color tone",
+    "lighting": "lighting",
     "overrides": [{ "key": "custom_key", "value": "custom_value" }]
   }
   ```
-- `assetIds`：引用的素材卡 ID 数组（`ast_*`）
-- `prompt`：分镜画面描述（自带生成模式可留空或填自有描述）
-- `referenceFrame`：`{ startFrame: MediaFileRef | null, endFrame: MediaFileRef | null }`
-- `videoClip`：`MediaFileRef | null`
+- `assetIds`: referenced asset-card IDs (`ast_*`)
+- `prompt`: shot image description (optional in bring-your-own-generation mode; may contain your own description)
+- `referenceFrame`: `{ startFrame: MediaFileRef | null, endFrame: MediaFileRef | null }`
+- `videoClip`: `MediaFileRef | null`
 
 ---
 
-## 5. 媒体上传接口与体积上限（全部 0 积分）
+## 5. Media upload endpoints and size limits (all 0 credits)
 
-所有媒体上传使用 `multipart/form-data`。建议由 CLI 携带当前版本号；若同时提交 `If-Match` 和表单 `revision`，两者须相同。CLI 在 `upload-shot`、`upload-asset`、`upload-audio` 中支持省略 `--revision`——未传时会自动先 `GET /api/v1/works/:workId` 取当前最新 `revision` 再上传。服务端会校验文件魔数（magic bytes）、MIME 类型与体积上限：
+All media uploads use `multipart/form-data`. The CLI should send the current revision; if both `If-Match` and the form `revision` are sent, they must match. `upload-shot`, `upload-asset`, and `upload-audio` can omit `--revision`; the CLI then calls `GET /api/v1/works/:workId` to fetch the latest revision before uploading. The server validates magic bytes, MIME type, and size limits:
 
-| 类别 | 支持格式 | 单文件上限 | 端点与关键表单字段 |
+| Category | Supported formats | Per-file limit | Endpoint and key form fields |
 | --- | --- | --- | --- |
-| 分镜参考帧 | PNG / JPEG / WebP | **≤ 10 MiB** | `POST /api/v1/works/:workId/units/:unitId/shots/:shotId/upload`（`file`、`slot=referenceFrame` 可选） |
-| 分镜短视频 | MP4 / WebM | **≤ 20 MiB** | `POST /api/v1/works/:workId/units/:unitId/shots/:shotId/upload`（`file`、`slot=videoClip` 可选） |
-| 素材卡图片 | PNG / JPEG / WebP | **≤ 10 MiB** | `POST /api/v1/works/:workId/assets/:assetId/upload`（`file`、`role`、`replaceFileId` 可选） |
-| 素材卡音效 | MP3 / WAV / M4A / OGG / WebM | **≤ 20 MiB**（≤ 30s） | `POST /api/v1/works/:workId/assets/:assetId/upload`（`file`、`role=audio`） |
-| 全剧配音 / BGM | MP3 / WAV / M4A / OGG / WebM | **≤ 20 MiB** | `POST /api/v1/works/:workId/audio/upload`（`file`、`kind=voice\|bgm`） |
+| Shot reference frame | PNG / JPEG / WebP | **≤ 10 MiB** | `POST /api/v1/works/:workId/units/:unitId/shots/:shotId/upload` (`file`, optional `slot=referenceFrame`) |
+| Shot short video | MP4 / WebM | **≤ 20 MiB** | `POST /api/v1/works/:workId/units/:unitId/shots/:shotId/upload` (`file`, optional `slot=videoClip`) |
+| Asset-card image | PNG / JPEG / WebP | **≤ 10 MiB** | `POST /api/v1/works/:workId/assets/:assetId/upload` (`file`, `role`, optional `replaceFileId`) |
+| Asset-card sound effect | MP3 / WAV / M4A / OGG / WebM | **≤ 20 MiB** (≤ 30s) | `POST /api/v1/works/:workId/assets/:assetId/upload` (`file`, `role=audio`) |
+| Full-work voiceover / BGM | MP3 / WAV / M4A / OGG / WebM | **≤ 20 MiB** | `POST /api/v1/works/:workId/audio/upload` (`file`, `kind=voice\|bgm`) |
 
-上传分镜参考帧或短视频片段后，服务端会自动对齐该分镜的 `renderedInputHash`（清除 `stale` 待更新状态），并递增作品 `revision`。
-
----
-
-## 6. 并发控制与幂等头
-
-- **乐观锁**：每次修改草稿正文或素材均沿用服务器返回的修订号。CLI 对有版本约束的请求同时写入 `If-Match` 和正文或表单的 `revision`。遇到 `409 REVISION_CONFLICT` 时读取错误上下文中的 `currentRevision` 或执行 `get-work` 后合并重试。
-- **幂等键**：计费与异步生成端点（`generate-*`、`split-units`、`refine-outline`、`submit-candidate`、`export-video-pack`、`create-checkout`）均需携带唯一 `Idempotency-Key`（CLI 自动生成 UUID）。
-- **任务终态与对账**：异步任务轮询 `GET /api/v1/jobs/:jobId`，终态为 `succeeded` / `failed` / `cancelled`；遇到 `pending_reconcile` 必须立即停止等待并提示用户人工核对，严禁自动重提。
+After a shot reference frame or video clip is uploaded, the server realigns that shot's `renderedInputHash` (clearing the `stale` state) and increments the work `revision`.
 
 ---
 
-## 7. 导出制作包、申请上墙与分享设置（0 积分）
+## 6. Concurrency control and idempotency headers
 
-### `export-video-pack`（`POST /api/v1/works/:workId/export/video-pack`）
-- 可选字段：`includeRawAudio`（boolean）、`includeSubtitles`（boolean）。
-- 返回异步 `job`（`202`），`wait-job` 完成后可通过 `GET /api/v1/works/:workId/export/video-pack/:jobId/download` 下载 `video-pack.zip`。
+- **Optimistic locking:** after every draft-body or asset change, use the revision returned by the server. For requests with version constraints, the CLI writes both `If-Match` and `revision` in the body or form. On `409 REVISION_CONFLICT`, read `currentRevision` from the error context or call `get-work`, merge, and retry.
+- **Idempotency keys:** billing and async generation endpoints (`generate-*`, `split-units`, `refine-outline`, `submit-candidate`, `export-video-pack`, `create-checkout`) require a unique `Idempotency-Key` (the CLI generates a UUID automatically).
+- **Job terminal states and reconciliation:** poll async jobs with `GET /api/v1/jobs/:jobId`. Terminal states are `succeeded` / `failed` / `cancelled`. On `pending_reconcile`, stop waiting immediately and ask the user to verify manually; never resubmit automatically.
 
-### `submit-candidate`（`POST /api/v1/works/:workId/candidates`）
-- 可选字段：`notes`（string，版本或上墙推荐语）。
-- 需委托令牌具备 `canSubmitCandidate: true`。返回 `release.releaseId`、`release.previewUrl` 与 `deduplicated`。
-- `previewUrl` / `playUrl` 的主机名由服务端环境变量 `MAKUCUT_PUBLIC_ORIGIN` 决定（未配置时默认 `https://makucut.com`）。
+---
 
-### `update-sharing`（`PATCH /api/v1/works/:workId/sharing`）
+## 7. Export packs, wall submission, and sharing (0 credits)
 
-请求体精确结构（`UpdateSharingRequestSchema`）：
+### `export-video-pack` (`POST /api/v1/works/:workId/export/video-pack`)
 
-| 字段 | 类型 / 取值 | 必填规则 |
+- Optional fields: `includeRawAudio` (boolean), `includeSubtitles` (boolean).
+- Returns an async `job` (`202`). After `wait-job` succeeds, download `video-pack.zip` from `GET /api/v1/works/:workId/export/video-pack/:jobId/download`.
+
+### `submit-candidate` (`POST /api/v1/works/:workId/candidates`)
+
+- Optional field: `notes` (string; version or wall-submission recommendation).
+- The delegation token must have `canSubmitCandidate: true`. Returns `release.releaseId`, `release.previewUrl`, and `deduplicated`.
+- The host in `previewUrl` / `playUrl` comes from the server's `MAKUCUT_PUBLIC_ORIGIN` (defaults to `https://makucut.com` when unset).
+
+### `update-sharing` (`PATCH /api/v1/works/:workId/sharing`)
+
+Exact request-body structure (`UpdateSharingRequestSchema`):
+
+| Field | Type / values | Required |
 | --- | --- | --- |
-| `visibility` | `"h5_only" \| "public_materials" \| "code_materials"` | **必填**（不可填 `"public"`） |
-| `allowDownloadAndCopy` | `boolean` | **必填**（使用 CLI `--visibility` 快捷参数时默认 `false`） |
-| `consentConfirmed` | `boolean` | 当 `allowDownloadAndCopy: true` 时**必须显式为 `true`** |
-| `accessCode` | `string`（4–32 位无空格） | 当 `visibility: "code_materials"` 时**必填** |
+| `visibility` | `"h5_only" \| "public_materials" \| "code_materials"` | **Required** (never `"public"`) |
+| `allowDownloadAndCopy` | `boolean` | **Required** (defaults to `false` when using the CLI `--visibility` shortcut) |
+| `consentConfirmed` | `boolean` | Must be explicitly `true` when `allowDownloadAndCopy: true` |
+| `accessCode` | `string` (4–32 characters, no spaces) | **Required** when `visibility: "code_materials"` |
 
-CLI 快捷示例：
+CLI shortcuts:
+
 ```bash
-# 仅开放 H5 观看页
+# H5 playback page only
 node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility h5_only
 
-# 公开创作物料并允许下载/Fork
+# Public materials with download/fork enabled
 node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility public_materials --allow-download --consent-confirmed
 
-# 口令保护物料
+# Access-code-protected materials
 node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --visibility code_materials --access-code 8842
 ```
 
 ---
 
-## 8. 模式 B（平台生成接口）必需字段速查
+## 8. Mode B (platform generation) required fields
 
-| CLI 命令 | 端点 | 必填字段 | 常用可选字段 |
+| CLI command | Endpoint | Required fields | Common optional fields |
 | --- | --- | --- | --- |
-| `quote` | `POST /api/v1/billing/quote` | `capability`、`count`（1–100） | `mode`（`"platform" \| "byok"`）、`workId`；视频报价另带 `tier`（默认 `"basic"`）、`resolution`（`480p/720p/1080p`）、`durationSeconds`（2–12，默认 6） |
-| `generate-ideas` | `POST /api/v1/ideas/generate` | `prompt`、`genre`（可传 `"other"`） | `mode`（`"watch"`）、`subType` |
-| `refine-outline` | `POST /api/v1/works/:workId/outline/refine` | `instruction` | `billingMode`、`quote` |
-| `split-units` | `POST /api/v1/works/:workId/split-units` | 无（空对象 `{}` 即可） | `targetUnitCount`（1–20）、`replaceExisting` |
-| `generate-subtitles` | `POST /api/v1/works/:workId/subtitles/generate` | `source`（`"outline" \| "script" \| "voice"`） | `language`（默认 `"zh"`）、`preserveScriptText`（录音识别时保留原稿） |
-| `generate-assets` | `POST /api/v1/works/:workId/assets/generate-batch` | 无（空对象 `{}` 默认 `scope: "missing"`） | `scope`（`"missing" \| "all"`）、`assetIds` |
-| `generate-shots` | `POST /api/v1/works/:workId/units/:unitId/shots/generate` | `mode`（平台模式使用 `"storyboard_only"` 或 `"frames_only"`，分两步调用） | `scope`（`"missing" \| "stale_and_missing" \| "all"`）、`shotIds`、`instruction` |
-| `generate-audio` | `POST /api/v1/works/:workId/audio/generate` | `kind`（`"voice" \| "bgm"`） | `prompt`、`durationMs`、`voicePresetId`，同步产出时间轴时传 `includeSubtitles: true` 与 `scriptText` |
-| `asr-quota` | `GET /api/v1/billing/asr-quota` | 无 | 仅在用户主动询问或排查 `402` 时调用 |
-| `payments-catalog` | `GET /api/v1/payments/catalog` | 无 | 返回 `{ enabled, skus }` |
-| `create-checkout` | `POST /api/v1/payments/checkout` | `sku`、`returnUrl`（同源绝对路径，CLI 默认 `/me`） | `origin`（请求头，默认当前 API 站点 origin） |
+| `quote` | `POST /api/v1/billing/quote` | `capability`, `count` (1–100) | `mode` (`"platform" \| "byok"`), `workId`; video quotes also take `tier` (default `"basic"`), `resolution` (`480p/720p/1080p`), `durationSeconds` (2–12, default 6) |
+| `generate-ideas` | `POST /api/v1/ideas/generate` | `prompt`, `genre` (may be `"other"`) | `mode` (`"watch"`), `subType` |
+| `refine-outline` | `POST /api/v1/works/:workId/outline/refine` | `instruction` | `billingMode`, `quote` |
+| `split-units` | `POST /api/v1/works/:workId/split-units` | None (empty object `{}` is fine) | `targetUnitCount` (1–20), `replaceExisting` |
+| `generate-subtitles` | `POST /api/v1/works/:workId/subtitles/generate` | `source` (`"outline" \| "script" \| "voice"`) | `language` (default `"zh"`), `preserveScriptText` (keep the script when transcribing a recording) |
+| `generate-assets` | `POST /api/v1/works/:workId/assets/generate-batch` | None (empty object defaults to `scope: "missing"`) | `scope` (`"missing" \| "all"`), `assetIds` |
+| `generate-shots` | `POST /api/v1/works/:workId/units/:unitId/shots/generate` | `mode` (platform mode uses `"storyboard_only"` or `"frames_only"`, in two steps) | `scope` (`"missing" \| "stale_and_missing" \| "all"`), `shotIds`, `instruction` |
+| `generate-audio` | `POST /api/v1/works/:workId/audio/generate` | `kind` (`"voice" \| "bgm"`) | `prompt`, `durationMs`, `voicePresetId`; pass `includeSubtitles: true` and `scriptText` to produce a synchronized timeline |
+| `asr-quota` | `GET /api/v1/billing/asr-quota` | None | Only call when the user asks or when diagnosing a `402` |
+| `payments-catalog` | `GET /api/v1/payments/catalog` | None | Returns `{ enabled, skus }` |
+| `create-checkout` | `POST /api/v1/payments/checkout` | `sku`, `returnUrl` (same-origin absolute path; CLI default `/me`) | `origin` header (defaults to the current API origin) |
 
-其中 `capability` 枚举：`creative_ideas | creative_script | asset_image | shot_frame | voice_line | music | sfx_audio | video_clip`。
+`capability` enum: `creative_ideas | creative_script | asset_image | shot_frame | voice_line | music | sfx_audio | video_clip`.
 
-> **平台模式分镜分两步**：平台计费先执行 `generate-shots --json '{"mode":"storyboard_only","scope":"missing"}'`（1 积分），完成后再执行 `{"mode":"frames_only","scope":"missing"}` 为首帧生成参考图。平台模式传入 `storyboard_and_frames` 会返回 `400`（`PLATFORM_SHOTS_COMBINED_NOT_SUPPORTED`）；该合并模式仅 BYOK 可用。
+> **Platform mode splits shots in two steps:** first run `generate-shots --json '{"mode":"storyboard_only","scope":"missing"}'` (1 credit), then run `{"mode":"frames_only","scope":"missing"}` for first-frame reference images. Passing `storyboard_and_frames` in platform mode returns `400` (`PLATFORM_SHOTS_COMBINED_NOT_SUPPORTED`); the combined mode is BYOK-only.
 
 ---
 
-## 9. 无头签发委托令牌（`POST /api/v1/creator/delegations`）
+## 9. Headless delegation tokens (`POST /api/v1/creator/delegations`)
 
-在 Studio 账号抽屉 →「Agent 委托」中可图形化签发令牌；在本地开发或已持有主账号会话时，也可直接调用 `POST /api/v1/creator/delegations`（注意：委托令牌本身禁止嵌套签发新委托）。
+Tokens can be issued graphically in Studio → account drawer → Agent Delegation. For local development or when a primary account session is available, call `POST /api/v1/creator/delegations` directly. Delegation tokens cannot issue nested delegations.
 
-仅开放模式 A（读写 + 0 积分上传，彻底禁用平台扣费算力）的精确权限配置：
+To allow only Mode A (read/write + 0-credit uploads, with platform billing physically disabled), use this exact permission set:
 
 ```json
 {
@@ -309,4 +316,4 @@ node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --vis
 }
 ```
 
-- `capabilities: []` 且不包含 `"platform"` 模式时，任何平台计费生成端点都会直接返回 `403 DELEGATION_FORBIDDEN`，实现物理防误扣费。
+- With `capabilities: []` and no `"platform"` mode, every platform billing endpoint returns `403 DELEGATION_FORBIDDEN`, which physically prevents accidental charges.
