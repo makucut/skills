@@ -2,6 +2,10 @@
 
 This is a compact field reference for external agents that read and write Makucut works in **bring-your-own-generation (Mode A)** and **platform generation (Mode B)**. Always treat the live values from `GET /api/v1/agent/manifest` (`node "${SKILL_DIR}/scripts/makucut.mjs" manifest`) as authoritative for enums and endpoints.
 
+> **Scope:** Makucut stores the **pre-render intermediate state** and H5 preview/review data, not a final video. Final 1080p/4K rendering and YouTube Shorts / TikTok publishing happen outside Makucut.
+>
+> **Keys:** never put a user provider key in a work, asset, prompt, upload, or log, and never call a legacy `creator/credentials` endpoint. A user's provider key stays on their machine (environment variable or keyrotator Keychain) for a Local Worker / local Agent. Makucut's platform keys are separate, are used only for credit-based platform generation, and are never exposed to this Skill. The legacy `billingMode: "byok"` path that relies on server-stored credentials is being removed in Phase 1.
+
 ---
 
 ## 1. Work top-level structure (`schemaVersion: 1`)
@@ -83,7 +87,7 @@ Key constraints:
 - **Assign subtitles by shot yourself.** If you already have a script, call `generate-subtitles` with `source: "script"`; when shots exist, time is assigned per shot at 0 platform credits. The synchronous response is `{ subtitles, revision }`; read it back, adjust cues, and write them again.
 - **Generate voiceover and subtitles in one call.** Use `generate-audio` with `kind: "voice"`, `includeSubtitles: true`, and `scriptText`. The audio track and cues are written in the same revision. Omit `voicePresetId` for the default voice, or pass a CosyVoice voice ID that supports timestamps in the selected region.
 - **Transcribe an existing recording.** Upload a separate voiceover, then call `generate-subtitles` with `source: "voice"`. Add `preserveScriptText: true` to keep an existing script; timed cues still come from the recording. If no script exists, recognized text is written.
-- **Voice generation** is quoted as `voice_line` (platform credits or DashScope BYOK, 1 credit per line). **ASR transcription** costs no credits but consumes the account's ASR quota (see 2b). Both return `202 { job, replayed }`; use `wait-job` until success, then read `get-work --select work.audioMaster`. Generated MP3 files are available at `GET /api/v1/works/:workId/media/<voice.file.fileId>.mp3` with work authorization.
+- **Voice generation** is quoted as `voice_line` (platform credits, 1 credit per line). The legacy DashScope BYOK path is being removed; for local voice, generate on your machine and upload the audio instead. **ASR transcription** costs no credits but consumes the account's ASR quota (see 2b). Both return `202 { job, replayed }`; use `wait-job` until success, then read `get-work --select work.audioMaster`. Generated MP3 files are available at `GET /api/v1/works/:workId/media/<voice.file.fileId>.mp3` with work authorization.
 - SRT can be converted to cues for import or standalone rendering. When merging multiple voice segments, convert each segment's timestamps to the global timeline first and resolve adjacent overlaps.
 
 ```json
@@ -103,7 +107,7 @@ Key constraints:
 Subtitle transcription (`generate-subtitles` with `source: "voice"` / `"video"`) calls a third-party cloud ASR service. It **does not consume platform credits, but consumes cumulative ASR quota**:
 
 - Each account gets 10 free uses. After that, every US$1 of credit-pack purchases adds 7 uses, based on the actual USD amount paid.
-- Quota is cumulative and does not reset daily. Free uses are consumed before purchased uses. Both BYOK and platform mode consume this quota; the delegation token still needs the `voice_line` capability.
+- Quota is cumulative and does not reset daily. Free uses are consumed before purchased uses. Platform mode and the legacy server-side BYOK path consume this quota; the delegation token still needs the `voice_line` capability. A fully local ASR pipeline does not use Makucut's quota.
 - **Do not poll or proactively show the remaining quota.** Studio does not show it proactively, and agents must not query it during normal flow or report it in delivery summaries. Query it only when the user explicitly asks or when diagnosing a `402`.
 
 Query command:
@@ -280,7 +284,7 @@ node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --vis
 
 | CLI command | Endpoint | Required fields | Common optional fields |
 | --- | --- | --- | --- |
-| `quote` | `POST /api/v1/billing/quote` | `capability`, `count` (1–100) | `mode` (`"platform" \| "byok"`), `workId`; video quotes also take `tier` (default `"basic"`), `resolution` (`480p/720p/1080p`), `durationSeconds` (2–12, default 6) |
+| `quote` | `POST /api/v1/billing/quote` | `capability`, `count` (1–100) | `mode` (`"platform"`; `"byok"` is legacy server-side billing), `workId`; video quotes also take `tier` (default `"basic"`), `resolution` (`480p/720p/1080p`), `durationSeconds` (2–12, default 6) |
 | `generate-ideas` | `POST /api/v1/ideas/generate` | `prompt`, `genre` (may be `"other"`) | `mode` (`"watch"`), `subType` |
 | `refine-outline` | `POST /api/v1/works/:workId/outline/refine` | `instruction` | `billingMode`, `quote` |
 | `split-units` | `POST /api/v1/works/:workId/split-units` | None (empty object `{}` is fine) | `targetUnitCount` (1–20), `replaceExisting` |
@@ -294,7 +298,9 @@ node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --vis
 
 `capability` enum: `creative_ideas | creative_script | asset_image | shot_frame | voice_line | music | sfx_audio | video_clip`.
 
-> **Platform mode splits shots in two steps:** first run `generate-shots --json '{"mode":"storyboard_only","scope":"missing"}'` (1 credit), then run `{"mode":"frames_only","scope":"missing"}` for first-frame reference images. Passing `storyboard_and_frames` in platform mode returns `400` (`PLATFORM_SHOTS_COMBINED_NOT_SUPPORTED`); the combined mode is BYOK-only.
+> **Platform mode splits shots in two steps:** first run `generate-shots --json '{"mode":"storyboard_only","scope":"missing"}'` (1 credit), then run `{"mode":"frames_only","scope":"missing"}` for first-frame reference images. Passing `storyboard_and_frames` in platform mode returns `400` (`PLATFORM_SHOTS_COMBINED_NOT_SUPPORTED`); the combined mode is available only through the legacy server-side BYOK path, which is being removed. Do not use it for new work.
+
+> **Membership and credit packs:** platform generation is quoted in credits. Credit packs are utility-priced; membership (Free / Creator / Studio) and a 30-day one-time Membership Pass are planned but **not yet purchasable**, and limits are proposed. Do not promise auto-renewal or unlimited generation.
 
 ---
 
@@ -317,3 +323,5 @@ To allow only Mode A (read/write + 0-credit uploads, with platform billing physi
 ```
 
 - With `capabilities: []` and no `"platform"` mode, every platform billing endpoint returns `403 DELEGATION_FORBIDDEN`, which physically prevents accidental charges.
+- `allowedModes: ["byok"]` is a **legacy billing marker**. It only disables platform credit charges; it does not authorize Makucut to store the user's provider key. The key stays local, and uploads still use this delegation token or (after the protocol ships) a scoped Worker Token.
+- When the Worker Token protocol is available, prefer it for a Local Worker: bind it to the account and `workIds`, grant only `jobs:claim`, `jobs:heartbeat`, `assets:upload`, and `preview:write` (plus `candidates:submit` only with explicit user consent). It cannot manage keys, wallets, payments, delegations, final render, or publishing.

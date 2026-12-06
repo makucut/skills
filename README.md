@@ -6,11 +6,24 @@
 [![Agent Skills](https://img.shields.io/badge/agent%20skills-npx%20skills%20add%20makucut%2Fskills-2ea44f)](https://skills.sh)
 [![README in Chinese](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-blue)](README-cn.md)
 
-[Makucut](https://makucut.com) is a short-form video creation tool for creators and developers. It turns a single idea into a playable vertical video: idea → script outline → production units → shots → assets, voice, subtitles, music → H5 preview → publish or export.
+[Makucut](https://makucut.com) is a **pre-render creative tool** for creators and developers. It takes an idea to a reviewable intermediate state: idea → Fountain outline → production units → shot recipes → first/last frames → voice, BGM, subtitles → H5 preview/review → video pack.
+
+Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to YouTube Shorts / TikTok happen **outside Makucut**. Makucut is not a final-video host, video CDN, or publishing platform. What it sells is the confirmation and adjustment work before rendering, so creators waste fewer render cycles.
 
 - **Studio** — a visual workspace for non-technical creators at [makucut.com/studio](https://makucut.com/studio/).
 - **Agent / API** — headless creation for technical users through `work.json`, a zero-dependency CLI, this Skill, and `/api/v1/*`, without opening a browser.
 - **Format** — watch-mode linear short videos: music videos, character narration, and hook videos.
+
+## What Makucut is and is not
+
+| Makucut handles | Makucut does not handle |
+| --- | --- |
+| Ideas, Fountain outlines, production units, shot recipes | Final 1080p / 4K render |
+| Character / scene / prop assets | Color grading, mixing, mastering, delivery encoding |
+| First and last frames, low-bitrate preview clips | YouTube Shorts / TikTok publishing or distribution |
+| Voice, BGM, SFX, subtitles, low-resolution animatic | Final-video hosting, public video CDN, playback delivery at scale |
+| H5 preview, review links, revision feedback | Platform-side custody of user provider keys |
+| Video pack export (`video-pack.zip` + `render-manifest.json`) | Rendering the pack into a final video for the user |
 
 ## What Makucut does
 
@@ -20,24 +33,26 @@
 | Outline | Generate a Fountain script outline with formatted preview and source editing |
 | Settings | Choose music video / character narration, genre, director style, and 9:16, 16:9, or 1:1 |
 | Production units | Split the work by narrative or timeline, bind a single-layer director recipe, and add, remove, or reorder units |
-| Shots | Describe action, framing, camera, color, lighting, reference frames, and video clips; rewrite and regenerate one shot at a time |
+| Shots | Describe action, framing, camera, color, lighting, reference frames, and preview clips; rewrite and regenerate one shot at a time |
 | Assets | Character turnarounds with fixed voices, multi-angle scenes, props, and sound effects; reuse confirmed cards across works with My Assets |
 | Audio | Voiceover, BGM, fades, per-unit BGM overrides, and timed sound effects |
 | Subtitles | Transcribe voice or video, assign lines by shot, and keep a full-work absolute timeline |
-| Preview | In-browser vertical H5 preview for one unit or the whole work |
-| Delivery | Export a video production pack with `work.json`, shot list, reference media, audio, subtitles, and manifest hashes |
-| Publish | Submit a wall candidate; after review, receive a public playback page and materials links |
+| Preview | In-browser vertical H5 preview and review for one unit or the whole work |
+| Delivery | Export a video production pack with `work.json`, shot list, reference media, audio, subtitles, and manifest hashes, ready for an external renderer |
+| Review | Submit an H5 preview candidate for wall review; final publishing stays on the creator's own channels |
 
 ## Two ways to create
 
-| Mode | Best for | Platform credits |
-| --- | --- | --- |
-| Platform generation | Creators who do not want to wire up multiple model providers and prompts; Makucut runs writing, image, voice, music, subtitle, and video generation | Deducted per quote |
-| Bring your own generation / BYOK | Creators who already have models, ComfyUI, local TTS, or an editing pipeline and want Makucut as an online studio | 0 platform credits for direct upload and draft preview; provider costs are yours |
+| Mode | Best for | Platform credits | Keys |
+| --- | --- | --- | --- |
+| Platform generation | Creators who do not want to wire up multiple model providers and prompts; Makucut runs writing, image, voice, music, subtitle, and video generation with its own platform keys | Deducted per quote | Platform-owned; never exposed to users |
+| Local generation / BYOK | Creators who already have models, ComfyUI, local TTS, or an editing pipeline and want Makucut as a pre-render and review workspace | 0 platform credits for direct upload and draft preview; provider costs are yours | User-owned, stored only on the user's machine (environment variable or keyrotator Keychain) |
+
+A Local Worker (planned) will execute only intermediate-state jobs on the user's machine: ideas, outlines, units, assets, first/last frames, preview clips, voice, subtitles, and animatic. It will never do final render, platform publishing, or final-video hosting. Local Worker uses a scoped, revocable **Worker Token** — not a provider key.
 
 ## What this repository contains
 
-This repository contains only the public Agent Skill and its supporting scripts. It does **not** contain Makucut product source code. Install `makucut-creator` to let an AI agent create works, upload assets, generate shots, voice, and subtitles through the Makucut Agent API, and submit release candidates.
+This repository contains only the public Agent Skill and its supporting scripts. It does **not** contain Makucut product source code. Install `makucut-creator` to let an AI agent create works, upload assets, generate shots, voice, and subtitles through the Makucut Agent API, and submit H5 preview candidates.
 
 ## Install
 
@@ -76,7 +91,7 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 > The skill's built-in default points to the test site. For production, set `MAKUCUT_BASE_URL=https://makucut.com` explicitly.
 
-## Access and keys
+## Access, keys, and costs
 
 Makucut does not expose a standalone public API key. Agents use a **delegation token** (`mc_dlg_...`) issued by Studio:
 
@@ -85,14 +100,18 @@ Makucut does not expose a standalone public API key. Agents use a **delegation t
 3. Open **Account & Credits → Agent Delegation**, create a token, and scope it by expiry, works, and allowed modes.
 4. Put the token only in `MAKUCUT_TOKEN`. Never share it, paste it into chat, or commit it.
 
-**Costs:** platform-hosted generation consumes credits. Without credits, the bring-your-own-generation path still works at 0 platform credits; you pay your own model or provider. BYOK provider keys are configured on the Makucut website and stored server-side; the skill never sees them. Credit purchases and activation currently follow the site.
+**Provider keys:** The supported flow never sends your provider key to Makucut. Do not upload, paste, or send a provider key to Makucut or this Skill. For BYOK, keep the key in your local environment or keyrotator Keychain, generate on your own machine, and upload only the intermediate assets. The old server-side BYOK credential settings still present in the product are legacy and being removed; they are not the recommended path.
+
+**Costs:** platform-hosted generation consumes credit packs, which are priced near provider cost as a utility. Makucut plans Free / Creator / Studio membership, with membership as the main paid offering; a 30-day one-time Membership Pass v1 is planned without auto-renewal. Membership and pass limits are **not finalized and not on sale yet**. Do not assume purchasable membership, auto-renewal, or unlimited generation.
 
 ## Security
 
 - Read `MAKUCUT_TOKEN` only from the environment. Never print it in chat, logs, commits, or screenshots.
-- For upload-only workflows, issue the narrowest token: `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]`.
+- Never upload provider keys. Use local environment variables or keyrotator for BYOK, and let a Local Worker or local Agent call the provider directly.
+- For upload-only workflows, issue the narrowest token: `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]`. This marker only disables platform billing; it does not authorize Makucut to store a provider key.
 - Never retry a `pending_reconcile` job. Give the `jobId` to the user and ask them to check its status in Studio so credits are not charged twice.
 - Use the `revision` / `If-Match` optimistic lock. On `409 REVISION_CONFLICT`, fetch the latest work, merge, and retry.
+- Treat the exported video pack as a handoff: Makucut does not render, host, or publish the final video.
 
 ## Repository maintenance
 
