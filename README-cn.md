@@ -104,7 +104,7 @@ Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令
 
 **Provider Key**：推荐流程不会把用户 provider Key 发给 Makucut。不要把 Key 上传、粘贴或发送给 Makucut 或本 Skill。BYOK 用户应把 Key 放在本机环境变量或 keyrotator Keychain，在本地生成，只上传中间资产。Studio 已移除 BYOK 录入入口；私有代码库中可能仍有旧版服务端托管接口，正在删除。产品尚未正式开放，不存在需要迁移的真实用户 Key 数据。
 
-**费用**：平台托管生成消耗积分包；积分包是一次性购买，按接近 provider 成本的 utility 价格计费。Makucut 会员分 Free / Creator / Studio；付费会员是 **Creator US$9.90/月、Studio US$19.90/月的自动续费订阅**，可随时取消，取消后可使用至当前计费周期结束；扣款失败有 7 天宽限期。`membership_passes` 仅用于人工/赠送。会员**尚未开卖**，额度与每月积分均为建议值，不要假设已可购买、包含具体额度或可无限生成。
+**费用**：平台托管生成消耗积分包；积分包是一次性购买，按接近 provider 成本的 utility 价格计费。Makucut 会员分 Free / Creator / Studio；付费会员是 **Creator US$9.90/月、Studio US$19.90/月的自动续费订阅**，可随时取消，取消后可使用至当前计费周期结束；扣款失败有 7 天宽限期。`membership_passes` 仅用于人工/赠送。会员**不包含可消耗积分**，平台生成仍按积分包扣费；会员尚未开卖，额度为建议值，不要假设已可购买、包含具体额度或可无限生成。
 
 ## 安全约定
 
