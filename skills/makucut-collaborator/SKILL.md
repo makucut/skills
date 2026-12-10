@@ -216,12 +216,26 @@ repository, treat it as a separate local task system.
 - Use the Makucut task API for reads, claims, and task comments. Use GitHub
   Issues for formal feedback and durable project communication.
 
+## Private Repository Release Discipline
+
+In private Makucut repositories, `test` is the integration and test-station
+release branch. CI/CD deploys the test station from changes merged or pushed to
+`test`.
+
+- Develop on a feature branch and open a pull request targeting `test`.
+- Do not deploy a feature branch directly to the test station.
+- Do not merge a feature branch directly into `main`.
+- Treat the test-station deployment and its test result as part of acceptance.
+- After `test` passes CI/CD, deployment checks, and project acceptance, promote
+  it from `test` to `main`.
+- `main` receives tested changes only. Production releases follow the `test` to
+  `main` path.
+
 ## Contribution Workflow
 
 1. Confirm the owning repository and read its local instructions.
-2. For `makucut/makucut` and `makucut/makucut-ui`, create the feature branch from
-   `test` and target the pull request at `test`. The `main` branch is the
-   production channel.
+2. For private repositories, create the feature branch from `test` and target the
+   pull request at `test`. Do not target `main` from a feature branch.
 3. For infrastructure or library repositories, follow their local default-branch
    and release guidance.
 4. Keep changes inside the confirmed scope. Avoid cross-repository rewrites.
