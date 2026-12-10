@@ -99,7 +99,7 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 `MAKUCUT_BASIC_AUTH` is only for development sites behind outer Basic Auth; use the raw `user:pass` format.
 
-> The skill's built-in default points to the test site. For production, set `MAKUCUT_BASE_URL=https://makucut.com` explicitly.
+> The Skill defaults to the public production site at `https://makucut.com`. Test-station URLs and access credentials are sent privately by the administrator and must be supplied explicitly through `MAKUCUT_BASE_URL`.
 
 ## Access, keys, and costs
 

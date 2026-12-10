@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 
-export const DEFAULT_BASE_URL = 'https://internal-test.invalid';
+export const DEFAULT_BASE_URL = 'https://makucut.com';
 
 export const TERMINAL_JOB_STATUSES = new Set(['succeeded', 'failed', 'cancelled']);
 

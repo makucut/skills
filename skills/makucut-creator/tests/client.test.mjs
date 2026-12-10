@@ -187,7 +187,7 @@ test('waitJob polls until succeeded terminal status', async () => {
 test('getAsrQuota and getPaymentsCatalog issue authenticated GET requests to billing/payments endpoints', async () => {
   const calls = [];
   const client = createMakucutClient({
-    baseUrl: 'https://internal-test.invalid/',
+    baseUrl: 'https://api.example.test/',
     token: 'mc_dlg_quotaCatalog01',
     fetchImpl: async (url, init) => {
       calls.push({ url, init });
@@ -214,12 +214,12 @@ test('getAsrQuota and getPaymentsCatalog issue authenticated GET requests to bil
   const catalog = await client.getPaymentsCatalog();
 
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].url, 'https://internal-test.invalid/api/v1/billing/asr-quota');
+  assert.equal(calls[0].url, 'https://api.example.test/api/v1/billing/asr-quota');
   assert.equal(calls[0].init.method, 'GET');
   assert.equal(calls[0].init.headers.get('authorization'), 'Bearer mc_dlg_quotaCatalog01');
   assert.equal(quota.totalRemaining, 7);
 
-  assert.equal(calls[1].url, 'https://internal-test.invalid/api/v1/payments/catalog');
+  assert.equal(calls[1].url, 'https://api.example.test/api/v1/payments/catalog');
   assert.equal(calls[1].init.method, 'GET');
   assert.equal(calls[1].init.headers.get('authorization'), 'Bearer mc_dlg_quotaCatalog01');
   assert.equal(catalog.skus[0].id, 'pack_990');

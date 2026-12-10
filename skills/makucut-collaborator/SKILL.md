@@ -128,17 +128,17 @@ A typical work-key email contains values similar to this template:
 
 ```text
 1. Test station
-URL: https://internal-test.invalid
+URL: <supplied privately in the work-key email>
 Username: <applicant email>
 Password: <temporary work key>
 Expires at: <timestamp>
 
 2. Task board
-URL: https://internal-task.invalid
+URL: <supplied privately in the work-key email>
 Browser access is read-only.
 
 3. Job endpoint
-URL: https://internal-job.invalid
+URL: <supplied privately in the work-key email>
 This endpoint is development-only and is not intended for manual browser use.
 Authorization: Bearer <temporary work key>
 ```
@@ -148,13 +148,10 @@ Gmail account password. Stop using the work key after its stated expiration.
 
 ## Test Station
 
-The current test station is:
+The test-station URL is supplied privately in the work-key email. Do not publish
+or hard-code internal hostnames. Use the exact URL and credentials from the
+email in the browser's Basic Auth prompt.
 
-```text
-https://internal-test.invalid
-```
-
-Use the credentials from the work-key email in the browser's Basic Auth prompt.
 This is a test environment. Do not treat test data, generated content, or
 availability as production commitments.
 
@@ -165,13 +162,14 @@ development work while staying synchronized with Makucut's internal planning.
 
 Browser behavior:
 
-- `https://internal-task.invalid` is read-only.
+- The task-board URL supplied in the work-key email is read-only.
 - Do not attempt browser writes, workflow changes, closure, dispatch, reassignment,
   or administrative actions.
 
 Agent behavior:
 
-- `https://internal-job.invalid` is a development API surface, not a browser UI.
+- The Job endpoint URL supplied in the work-key email is a development API
+  surface, not a browser UI.
 - No Agent Ops installation or `oa` command is required. Use a normal HTTP
   client for task reads, claims, and comments.
 - Claim only an eligible task that is visible on the board and within the
@@ -240,6 +238,8 @@ repository, treat it as a separate local task system.
   into the current process when possible.
 - Never commit the key, echo it, include it in a URL, or send it through Slack,
   GitHub Issues, pull requests, chat transcripts, logs, or screenshots.
+- Never publish or hard-code internal test-station, task-board, or Job endpoint
+  hostnames in public Skills, documentation, Issues, or pull requests.
 - The work key grants temporary test-station access and external task API
   capabilities for reading, claiming eligible tasks, and task comments.
 - It never grants SSH, repository administration, Cloudflare or Cloud Run admin

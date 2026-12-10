@@ -99,7 +99,7 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 `MAKUCUT_BASIC_AUTH` 仅用于启用了外层 Basic Auth 的开发站，格式为 `user:pass`。
 
-> Skill 内置默认值是测试站；生产使用请显式设置 `MAKUCUT_BASE_URL=https://makucut.com`。
+> Skill 默认使用公开生产站 `https://makucut.com`。测试站地址和访问凭据由管理员通过邮件私下发送，使用时显式设置 `MAKUCUT_BASE_URL` 为目标地址。
 
 ## 访问权限、Key 与费用
 
