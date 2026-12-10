@@ -57,9 +57,9 @@ A Local Worker (planned) will execute only intermediate-state jobs on the user's
 This repository contains public Agent Skills and their supporting scripts. It does **not** contain Makucut product source code.
 
 - `makucut-creator` lets an AI agent create works, upload assets, generate shots, voice, and subtitles through the Makucut Agent API, and submit H5 preview candidates.
-- `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, and external task handling.
+- `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, task claims, and API comments.
 
-Makucut is still under active development. If an external collaborator finds a bug, documentation gap, or improvement opportunity, open a GitHub Issue in the owning project. Send feedback about this Skill to `makucut/skills` Issues. Each project's `README.md` is the detailed source for its architecture, tests, and release process.
+Makucut is still under active development. External collaborators may use task API comments for progress on claimed work. Bugs, documentation gaps, improvement proposals, and formal outcomes belong in the owning project's GitHub Issues. Send feedback about this Skill to `makucut/skills` Issues. Each project's `README.md` is the detailed source for its architecture, tests, and release process.
 
 ## Install
 

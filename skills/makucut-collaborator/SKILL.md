@@ -24,6 +24,9 @@ repository. Use `makucut/skills` Issues for feedback about this Skill. Access
 requests and account details belong in the administrator's private channel, not
 in a public Issue.
 
+Task API comments are part of normal task collaboration. GitHub Issues remain
+the durable channel for formal feedback, proposals, decisions, and outcomes.
+
 ## Start Without Assuming A Checkout
 
 Do not assume the user already has a Makucut working directory or that the
@@ -170,9 +173,10 @@ Agent behavior:
 
 - `https://internal-job.invalid` is a development API surface, not a browser UI.
 - No Agent Ops installation or `oa` command is required. Use a normal HTTP
-  client for approved reads and task claims.
-- Use it only to claim an eligible task that is visible on the board and within
-  the current assignment.
+  client for task reads, claims, and comments.
+- Claim only an eligible task that is visible on the board and within the
+  current assignment. After claiming it, use API comments for task-specific
+  progress, working notes, and coordination.
 - Send the temporary work key exactly as:
 
 ```http
@@ -182,13 +186,12 @@ Authorization: Bearer <temporary work key>
 - Use only the task API route exposed by the visible task or supplied by the
   administrator. Do not guess undocumented routes.
 - The current external API registration exposes `read`, `claim`, and `comment`
-  capabilities. Makucut's collaborator policy approves `read` and `claim` only.
-  Do not call the comment endpoint.
+  capabilities. All three are permitted for external collaboration.
 - Do not print the work key, include it in command output, write it to repository
   files, or place it in logs and screenshots.
 
-The task board does not replace normal project communication. Use GitHub Issues
-for:
+Task API comments support day-to-day work on a claimed task. Use GitHub Issues
+for formal project feedback:
 
 - questions and scope clarification;
 - blockers and design feedback;
@@ -197,8 +200,7 @@ for:
 
 Use an Issue in the repository that owns the affected code or documentation.
 Use `makucut/skills` Issues for this collaboration guide. Use a pull request for
-code changes. Do not use task-board comments or arbitrary job-endpoint writes as
-an issue tracker.
+code changes. Do not use arbitrary job-endpoint writes as an issue tracker.
 
 ## Agent Ops Is Optional
 
@@ -213,8 +215,8 @@ repository, treat it as a separate local task system.
 - Do not point the public Agent Ops checkout at Makucut's internal authority.
 - Do not copy or merge Makucut's internal task database into a local board.
 - Do not hand-edit generated `TASKS.md` files.
-- Use the Makucut task board for eligible task claims and GitHub Issues for
-  communication with the Makucut team.
+- Use the Makucut task API for reads, claims, and task comments. Use GitHub
+  Issues for formal feedback and durable project communication.
 
 ## Contribution Workflow
 
@@ -227,8 +229,8 @@ repository, treat it as a separate local task system.
 4. Keep changes inside the confirmed scope. Avoid cross-repository rewrites.
 5. Run the repository's documented tests and include the exact commands and
    results in the pull request.
-6. Put discussion, blockers, and completion updates in GitHub Issues. Do not put
-   them in the task board.
+6. Use task API comments for task-local coordination. Put formal feedback,
+   accepted proposals, blockers, and completion decisions in GitHub Issues.
 
 ## Credential Boundaries
 
@@ -239,8 +241,7 @@ repository, treat it as a separate local task system.
 - Never commit the key, echo it, include it in a URL, or send it through Slack,
   GitHub Issues, pull requests, chat transcripts, logs, or screenshots.
 - The work key grants temporary test-station access and external task API
-  capabilities. Makucut's collaboration policy permits only reading and task
-  claims through the task API.
+  capabilities for reading, claiming eligible tasks, and task comments.
 - It never grants SSH, repository administration, Cloudflare or Cloud Run admin
   tokens, database access, provider keys, production access, or the ability to
   close or dispatch internal tasks.

@@ -57,9 +57,9 @@ Local Worker（规划中）只会在用户机器上执行中间态任务：灵�
 本仓库包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。
 
 - `makucut-creator` 让 AI Agent 通过 Makucut Agent API 创建作品、上传素材、生成分镜、配音与字幕，并提交 H5 预演候选。
-- `makucut-collaborator` 帮助外部协作者了解仓库、私有仓申请、测试站和工作任务边界。
+- `makucut-collaborator` 帮助外部协作者了解仓库、私有仓申请、测试站、任务认领和 API 评论边界。
 
-Makucut 仍在开发中。如果外部协作者发现 bug、文档遗漏或改进意见，请在对应项目的 GitHub Issue 中提出。Skill 本身的反馈请提交到 `makucut/skills` Issue。各项目更详细的架构、测试和发布说明以项目内的 `README.md` 为准。
+Makucut 仍在开发中。外部协作者可以在任务 API 中评论已认领任务的协作进展，而 bug、文档遗漏、改进建议和正式结论应提交到对应项目的 GitHub Issue。Skill 本身的反馈请提交到 `makucut/skills` Issue。各项目更详细的架构、测试和发布说明以项目内的 `README.md` 为准。
 
 ## 安装
 
