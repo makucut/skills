@@ -1,6 +1,6 @@
 ---
 name: makucut-collaborator
-description: Work as an external Makucut collaborator when orienting in the repositories, requesting private-repository access, using temporary test and task credentials, or claiming development work. Use for external contributions, repository selection, test-station access, issue-based feedback, and Agent Ops isolation guidance.
+description: Work as an external Makucut collaborator when orienting in the repositories, requesting private-repository access, using temporary test and task credentials, or claiming development work. Use for external contributions, repository selection, test-station access, and issue-based feedback.
 ---
 
 # Makucut External Collaborator
@@ -12,6 +12,17 @@ distribution, and publishing happen outside Makucut.
 
 Treat repository access, test access, and task eligibility as separate
 permissions. Never infer one permission from another.
+
+## Development Status
+
+Makucut is under active development. APIs, test environments, repository
+boundaries, and collaboration workflows may change.
+
+If an external collaborator finds a bug, inaccurate documentation, a missing
+case, or an improvement opportunity, open a GitHub Issue in the owning
+repository. Use `makucut/skills` Issues for feedback about this Skill. Access
+requests and account details belong in the administrator's private channel, not
+in a public Issue.
 
 ## Start Without Assuming A Checkout
 
@@ -42,10 +53,19 @@ repositories and an authenticated GitHub identity for private repositories:
 git clone https://github.com/makucut/<repository>.git
 ```
 
+The collaborator Skill can be installed without cloning this repository:
+
+```bash
+npx skills add makucut/skills --skill makucut-collaborator -a <agent> -y
+```
+
 Before editing, read the repository's `README.md`, nearest `AGENTS.md`, and
 relevant docs. Work only inside the repository that owns the change.
 
 ## Repository Map
+
+This table is an orientation map. Each repository's `README.md` is the source
+for its current setup, architecture, branch policy, tests, and release process.
 
 ### Public Infrastructure Repositories
 
@@ -99,7 +119,7 @@ work key by email. GitHub access and the work key serve different purposes:
 
 - GitHub access permits private repository collaboration.
 - The work key permits temporary access to the development test surface and
-  task-claim endpoint.
+  the external task API within Makucut's collaboration policy.
 
 A typical work-key email contains values similar to this template:
 
@@ -149,6 +169,8 @@ Browser behavior:
 Agent behavior:
 
 - `https://internal-job.invalid` is a development API surface, not a browser UI.
+- No Agent Ops installation or `oa` command is required. Use a normal HTTP
+  client for approved reads and task claims.
 - Use it only to claim an eligible task that is visible on the board and within
   the current assignment.
 - Send the temporary work key exactly as:
@@ -159,6 +181,9 @@ Authorization: Bearer <temporary work key>
 
 - Use only the task API route exposed by the visible task or supplied by the
   administrator. Do not guess undocumented routes.
+- The current external API registration exposes `read`, `claim`, and `comment`
+  capabilities. Makucut's collaborator policy approves `read` and `claim` only.
+  Do not call the comment endpoint.
 - Do not print the work key, include it in command output, write it to repository
   files, or place it in logs and screenshots.
 
@@ -170,16 +195,22 @@ for:
 - requests for review or administrator attention;
 - completion notices and follow-up work.
 
-Use a pull request for code changes. Do not use task-board comments or arbitrary
-job-endpoint writes as an issue tracker.
+Use an Issue in the repository that owns the affected code or documentation.
+Use `makucut/skills` Issues for this collaboration guide. Use a pull request for
+code changes. Do not use task-board comments or arbitrary job-endpoint writes as
+an issue tracker.
 
-## Agent Ops Isolation
+## Agent Ops Is Optional
 
-If the collaborator uses `makucut/agent-ops`, treat it as a local task system.
-It may coordinate the collaborator's own Agents and local tasks. It cannot join
-or synchronize with Makucut's authoritative internal Agent Ops area.
+External collaborators do not need `oa` or `makucut/agent-ops` installed. The
+Makucut task board and Job endpoint can be used without either.
 
-- Do not point the public Agent Ops checkout at Makucut's authority host.
+If the collaborator independently chooses to use the public `agent-ops`
+repository, treat it as a separate local task system.
+
+- Operate it against its own local authority and local tasks.
+- Do not run `ao web connect` against Makucut task or Job hosts.
+- Do not point the public Agent Ops checkout at Makucut's internal authority.
 - Do not copy or merge Makucut's internal task database into a local board.
 - Do not hand-edit generated `TASKS.md` files.
 - Use the Makucut task board for eligible task claims and GitHub Issues for
@@ -207,7 +238,9 @@ or synchronize with Makucut's authoritative internal Agent Ops area.
   into the current process when possible.
 - Never commit the key, echo it, include it in a URL, or send it through Slack,
   GitHub Issues, pull requests, chat transcripts, logs, or screenshots.
-- The work key grants only temporary test-station and task-claim access.
+- The work key grants temporary test-station access and external task API
+  capabilities. Makucut's collaboration policy permits only reading and task
+  claims through the task API.
 - It never grants SSH, repository administration, Cloudflare or Cloud Run admin
   tokens, database access, provider keys, production access, or the ability to
   close or dispatch internal tasks.

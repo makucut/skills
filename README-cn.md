@@ -54,7 +54,12 @@ Local Worker（规划中）只会在用户机器上执行中间态任务：灵�
 
 ## 这个仓库是什么
 
-本仓库只包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。安装 `makucut-creator` 后，AI Agent 可以通过 Makucut Agent API 创建作品、上传素材、生成分镜、配音与字幕，并提交 H5 预演候选。
+本仓库包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。
+
+- `makucut-creator` 让 AI Agent 通过 Makucut Agent API 创建作品、上传素材、生成分镜、配音与字幕，并提交 H5 预演候选。
+- `makucut-collaborator` 帮助外部协作者了解仓库、私有仓申请、测试站和工作任务边界。
+
+Makucut 仍在开发中。如果外部协作者发现 bug、文档遗漏或改进意见，请在对应项目的 GitHub Issue 中提出。Skill 本身的反馈请提交到 `makucut/skills` Issue。各项目更详细的架构、测试和发布说明以项目内的 `README.md` 为准。
 
 ## 安装
 
@@ -64,22 +69,25 @@ Local Worker（规划中）只会在用户机器上执行中间态任务：灵�
 npx skills add makucut/skills
 ```
 
-按提示选择 `makucut-creator` 和目标 Agent。常用的非交互写法：
+按提示选择 `makucut-creator`、`makucut-collaborator` 或需要的其他 Skill，并选择目标 Agent。常用的非交互写法：
 
 ```bash
-# 安装到当前项目，指定 OpenCode
+# 安装 Creator 到当前项目，指定 OpenCode
 npx skills add makucut/skills --skill makucut-creator -a opencode -y
 
-# 安装到用户目录，所有项目可用
+# 安装协作者指南到当前项目
+npx skills add makucut/skills --skill makucut-collaborator -a opencode -y
+
+# 将 Creator 安装到用户目录，所有项目可用
 npx skills add makucut/skills --skill makucut-creator -g -a opencode -y
 
 # 只查看仓库里有哪些 skill
 npx skills add makucut/skills --list
 ```
 
-安装后技能位于对应 Agent 的技能目录，例如 `.agents/skills/makucut-creator` 或 `~/.config/opencode/skills/makucut-creator`。以 `SKILL.md` 实际所在目录作为 `SKILL_DIR`。
+安装后技能位于对应 Agent 的技能目录，例如 `.agents/skills/<skill-name>` 或 `~/.config/opencode/skills/<skill-name>`。以 `SKILL.md` 实际所在目录作为 `SKILL_DIR`。
 
-## 快速开始
+## Creator 快速开始
 
 ```bash
 export MAKUCUT_BASE_URL="https://makucut.com"
@@ -117,7 +125,7 @@ Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令
 
 ## 仓库维护
 
-本仓库的 skill 由 Makucut 主仓库的 `skills/makucut-creator/` 同步发布。更新上游后运行：
+`makucut-creator` 由 Makucut 主仓库的 `skills/makucut-creator/` 同步发布。更新上游后运行：
 
 ```bash
 ./scripts/sync-from-makucut.sh /path/to/makucut
@@ -127,7 +135,7 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`validate.sh` 运行 skill 的零依赖 Node 测试。
+`makucut-collaborator` 直接在本仓库维护。`validate.sh` 运行现有 Creator Skill 的零依赖 Node 测试。
 
 ## License
 

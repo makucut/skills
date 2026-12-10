@@ -54,7 +54,12 @@ A Local Worker (planned) will execute only intermediate-state jobs on the user's
 
 ## What this repository contains
 
-This repository contains only the public Agent Skill and its supporting scripts. It does **not** contain Makucut product source code. Install `makucut-creator` to let an AI agent create works, upload assets, generate shots, voice, and subtitles through the Makucut Agent API, and submit H5 preview candidates.
+This repository contains public Agent Skills and their supporting scripts. It does **not** contain Makucut product source code.
+
+- `makucut-creator` lets an AI agent create works, upload assets, generate shots, voice, and subtitles through the Makucut Agent API, and submit H5 preview candidates.
+- `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, and external task handling.
+
+Makucut is still under active development. If an external collaborator finds a bug, documentation gap, or improvement opportunity, open a GitHub Issue in the owning project. Send feedback about this Skill to `makucut/skills` Issues. Each project's `README.md` is the detailed source for its architecture, tests, and release process.
 
 ## Install
 
@@ -64,22 +69,25 @@ Requires Node.js 22+. Run this in your project:
 npx skills add makucut/skills
 ```
 
-Select `makucut-creator` and the target agent. Non-interactive examples:
+Select `makucut-creator`, `makucut-collaborator`, or another required Skill and the target agent. Non-interactive examples:
 
 ```bash
-# Install for the current project and OpenCode
+# Install Creator for the current project and OpenCode
 npx skills add makucut/skills --skill makucut-creator -a opencode -y
 
-# Install globally for all projects
+# Install the collaborator guide for the current project
+npx skills add makucut/skills --skill makucut-collaborator -a opencode -y
+
+# Install Creator globally for all projects
 npx skills add makucut/skills --skill makucut-creator -g -a opencode -y
 
 # List the skills in this repository
 npx skills add makucut/skills --list
 ```
 
-The skill is installed into your agent's skill directory, for example `.agents/skills/makucut-creator` or `~/.config/opencode/skills/makucut-creator`. Use the actual `SKILL.md` directory as `SKILL_DIR`.
+Skills are installed into your agent's skill directory, for example `.agents/skills/<skill-name>` or `~/.config/opencode/skills/<skill-name>`. Use the actual `SKILL.md` directory as `SKILL_DIR`.
 
-## Quick start
+## Creator quick start
 
 ```bash
 export MAKUCUT_BASE_URL="https://makucut.com"
@@ -117,7 +125,7 @@ Makucut does not expose a standalone public API key. Agents use a **delegation t
 
 ## Repository maintenance
 
-The skill source lives in Makucut's private product repository under `skills/makucut-creator/` and is published here. After an upstream update:
+`makucut-creator` is published from Makucut's private product repository under `skills/makucut-creator/`. After an upstream update:
 
 ```bash
 ./scripts/sync-from-makucut.sh /path/to/makucut
@@ -127,7 +135,7 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`validate.sh` runs the skill's zero-dependency Node tests.
+`makucut-collaborator` is maintained directly in this repository. `validate.sh` runs the existing Creator Skill's zero-dependency Node tests.
 
 ## License
 
