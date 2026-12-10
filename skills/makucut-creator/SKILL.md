@@ -16,6 +16,34 @@ You can combine two modes for different stages of the same work:
 
 > **Membership:** Makucut membership is Free / Creator / Studio. Paid membership is a **monthly recurring Creem subscription** (Creator US$9.90/month, Studio US$19.90/month) that auto-renews until canceled; cancellation keeps access through the current billing period, and a 7-day grace follows a failed payment before downgrade to Free. `membership_passes` exist only for manual/comp grants; credit packs remain one-time purchases. Membership does **not** include consumable credits; platform generation is still billed against credit packs. Membership is **not on sale yet** (sales gate pending), and workflow limits are proposed. Do not promise purchasable membership, specific limits/credits, or unlimited generation.
 
+## Workflow client
+
+Use the CLI when a terminal is available. In a chat-only client, use the same workflow tools through `@makucut/mcp` when the integration exposes them. This CLI also keeps the lower-level API commands for individual edits.
+
+| Workflow | What it does |
+| --- | --- |
+| `generate-ideas` | Generate idea cards from a brief |
+| `generate-outline` | Refine the selected work's outline |
+| `build-assets` | Create asset cards, generate their images, or upload from local paths |
+| `generate-subtitles` | Create a narration script and cues, or transcribe existing voice audio |
+| `generate-music` | Generate background music or upload a local audio file |
+| `split-shots` | Turn the outline into production units and shots, or generate shots for an existing unit |
+| `render-shot-frames` | Generate the opening and ending frames for selected shots |
+| `deliver-work` | Export a Video Pack and return Studio and preview links. An immutable preview requires explicit candidate submission |
+
+Pass `--execution-mode auto` to use the active membership and site settings. An active member with Local Worker access uses their own models and spends zero platform credits on eligible work. The platform path uses credits for metered operations. Ask the user to approve metered work using a quote before proceeding. Set `--execution-mode platform` to use platform models explicitly, or `--execution-mode local-worker` to require member execution. A failed or timed-out local job requires inspection before any resubmission.
+
+For local text, a command can return `status: needs_local_text` with a `promptTier: basic` prompt and output format. Run that prompt with the user's own model, then repeat the command with `--local-result-file output.json`. Local ideas can seed a work through `create-work`. Local outlines, shots and subtitle scripts are written using existing editing endpoints. The future `platform_engine` option returns an availability error until the professional service launches.
+
+Use `--file` or `filePath` for uploads. With an upgraded Worker and configured music preset, member music generation can run on-device. A local audio upload remains available when music generation is unavailable. Local subtitle transcription currently uses a voice track. Explicit platform execution supports video-source ASR.
+
+Example:
+
+```bash
+node "${SKILL_DIR}/scripts/makucut.mjs" generate-outline --work-id "$WORK_ID" --execution-mode auto --json '{"instruction":"Keep the story under one minute"}'
+node "${SKILL_DIR}/scripts/makucut.mjs" render-shot-frames --work-id "$WORK_ID" --unit-id "$UNIT_ID" --json '{"scope":"missing"}'
+```
+
 ## Install, script path, and authentication
 
 - **Recommended install** (updatable): `npx skills add makucut/skills`, then select `makucut-creator`. Add `-g` to install for all projects. Use the actual installed skill directory as `SKILL_DIR`.
@@ -75,7 +103,7 @@ node "${SKILL_DIR}/scripts/makucut.mjs" manifest
 | H5 preview, review links, revision feedback | Platform-side provider-key custody for users |
 | Video pack export (`video-pack.zip` + `render-manifest.json`) | Rendering the pack into a final video for the user |
 
-The **Local Worker** (planned) is an intermediate-state executor, not a render farm. It may claim ideas, outline, units, assets, first/last frames, preview clips, voice, subtitles, and animatic jobs, then upload the results with a scoped **Worker Token**. It must not perform final render, platform publishing, or final-video hosting. Until the Worker Token protocol ships, use a delegation token with the narrowest scope described below.
+The **Local Worker** runs supported media jobs with a scoped **Worker Token**. A member can let an Agent enqueue or inspect jobs on an allowed work using a scoped delegation token. The Agent handles basic text locally or selects platform generation with the creator’s consent.
 
 ## Headless-first architecture
 
