@@ -216,20 +216,28 @@ repository, treat it as a separate local task system.
 - Use the Makucut task API for reads, claims, and task comments. Use GitHub
   Issues for formal feedback and durable project communication.
 
-## Private Repository Release Discipline
+## Private Repository Branch Convention
 
-In private Makucut repositories, `test` is the integration and test-station
-release branch. CI/CD deploys the test station from changes merged or pushed to
-`test`.
+In private Makucut repositories, the following is a team convention and an
+acceptance requirement:
 
 - Develop on a feature branch and open a pull request targeting `test`.
 - Do not deploy a feature branch directly to the test station.
 - Do not merge a feature branch directly into `main`.
-- Treat the test-station deployment and its test result as part of acceptance.
-- After `test` passes CI/CD, deployment checks, and project acceptance, promote
-  it from `test` to `main`.
+- Treat the `test` CI result, deployment checks, and project acceptance as part
+  of the review evidence.
+- After `test` passes those checks, promote the same tested integration state
+  from `test` to `main`.
 - `main` receives tested changes only. Production releases follow the `test` to
   `main` path.
+
+Automated test-station deployment applies to repositories configured with that
+release channel. For those repositories, pushing to `test` starts the configured
+CI/CD. Follow the repository's workflow files and README for the exact behavior.
+
+This branch convention is enforced by team review and handoff discipline.
+GitHub branch protection and rulesets do not currently block alternate paths,
+so collaborators and reviewers must apply the rule explicitly.
 
 ## Contribution Workflow
 
