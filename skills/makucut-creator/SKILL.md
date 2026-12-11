@@ -116,6 +116,19 @@ The Agent may author the idea, visual direction, outline or audio treatment, uni
 - If only the images need platform generation, quote `shot_frame` for the intended number of images. Call `generate-shots` with `{"mode":"frames_only","scope":"missing","frameRole":"start","shotIds":["<existing-shot-id>"]}` for each relevant unit and wait for its job. No platform idea, outline, unit, storyboard, or video generation is needed. A supplied image can instead be uploaded with `upload-shot --slot referenceFrame`.
 - Re-read the draft and require a populated `referenceFrame.startFrame` on every shot for delivery. Open the authenticated Studio draft preview at `${MAKUCUT_BASE_URL}/studio/works/<workId>/preview?scope=full` to play timed stills and the existing audio. Candidate submission and sharing are separate actions.
 
+### Delete and reorder production units and shots
+
+Read the current draft with `get-work` first. Use the ID of the target, or a full list of IDs in the desired order. The commands below use the environment variables `WORK_ID`, `UNIT_ID`, `SHOT_ID`, and `REV`. Fill `unit-order.json` with `{"unitIds":[...]}` and `shot-order.json` with `{"shotIds":[...]}` using real IDs.
+
+```bash
+node "$SKILL_DIR/scripts/makucut.mjs" delete-unit --work-id "$WORK_ID" --unit-id "$UNIT_ID" --revision "$REV"
+node "$SKILL_DIR/scripts/makucut.mjs" reorder-units --work-id "$WORK_ID" --revision "$REV" --json-file unit-order.json
+node "$SKILL_DIR/scripts/makucut.mjs" delete-shot --work-id "$WORK_ID" --unit-id "$UNIT_ID" --shot-id "$SHOT_ID" --revision "$REV"
+node "$SKILL_DIR/scripts/makucut.mjs" reorder-shots --work-id "$WORK_ID" --unit-id "$UNIT_ID" --revision "$REV" --json-file shot-order.json
+```
+
+Choose the relevant command. On success it prints JSON with `ok: true` and the new `revision`. Reorder commands also return `unitOrder` or `shotOrder`. Refresh the revision between writes and read the draft again on `409 REVISION_CONFLICT`. Deleting a unit also removes its shots.
+
 ### Export, submit, and share
 
 Run these only when the user explicitly asks.

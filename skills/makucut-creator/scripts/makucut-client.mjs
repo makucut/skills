@@ -314,6 +314,14 @@ export function createMakucutClient(options = {}) {
         revision,
         body: withRevision(payload, revision),
       }),
+    deleteUnit: (workId, unitId, revision) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}`, { method: 'DELETE', revision }),
+    reorderUnits: (workId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units/order`, {
+        method: 'PUT',
+        revision,
+        body: withRevision(payload, revision),
+      }),
     setRecipe: (workId, unitId, revision, payload) =>
       request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/recipe`, {
         method: 'PATCH',
@@ -331,6 +339,14 @@ export function createMakucutClient(options = {}) {
     patchShot: (workId, unitId, shotId, revision, payload) =>
       request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/${enc(shotId)}`, {
         method: 'PATCH',
+        revision,
+        body: withRevision(payload, revision),
+      }),
+    deleteShot: (workId, unitId, shotId, revision) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/${enc(shotId)}`, { method: 'DELETE', revision }),
+    reorderShots: (workId, unitId, revision, payload) =>
+      request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/order`, {
+        method: 'PUT',
         revision,
         body: withRevision(payload, revision),
       }),
