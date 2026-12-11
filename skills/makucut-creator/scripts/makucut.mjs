@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { createMakucutClient, DEFAULT_BASE_URL, MakucutApiError } from './makucut-client.mjs';
+import { WORKFLOW_COMMANDS } from './makucut-workflows.mjs';
 
 const USAGE = `Makucut Creator CLI (zero-dependency Node ESM)
 
@@ -47,7 +48,19 @@ Mode A — Direct Upload & Editing (0 Credits):
   submit-candidate --work-id <id> --revision <n> [--json '{}']
   update-sharing --work-id <id> [--visibility h5_only|public_materials|code_materials] [--allow-download] [--consent-confirmed] [--access-code <code>] [--json '{}']
 
-Mode B — Platform Generation API (Credits / BYOK):
+Creation workflows:
+  generate-outline --work-id <id> --json '{"instruction":"..."}'
+  build-assets --work-id <id> --json '{"assets":[{"kind":"character","name":"..."}]}'
+  generate-music --work-id <id> --json '{"prompt":"..."}' [--file <path>]
+  split-shots --work-id <id> [--unit-id <id>] [--json '{}']
+  render-shot-frames --work-id <id> [--unit-id <id>] [--json '{}']
+  deliver-work --work-id <id> [--json '{"submitCandidate":false}']
+  generate-ideas and generate-subtitles also use the workflow client.
+  --execution-mode auto|local-worker|platform (default auto)
+  --creative-engine-mode basic|platform_engine (basic available)
+  --local-result-file <path>  JSON from your own model for a basic text step
+
+Platform generation & job commands:
   generate-ideas --json '{"prompt":"...","genre":"other"}'
   refine-outline --work-id <id> --revision <n> --json '{"instruction":"..."}'
   split-units --work-id <id> --revision <n> [--json '{"targetUnitCount":4}']
@@ -259,7 +272,29 @@ async function main() {
 
   let result;
 
-  switch (command) {
+  if (WORKFLOW_COMMANDS.includes(command)) {
+    const payload = await readJsonPayload(flags, command === 'generate-ideas');
+    if (command === 'generate-music' && typeof flags.file === 'string') payload.filePath = flags.file;
+    const inlineLocalResult = typeof flags['local-result-file'] === 'string'
+      ? JSON.parse(await readFile(flags['local-result-file'], 'utf8'))
+      : undefined;
+    let poll;
+    if (flags['no-wait'] === true) poll = false;
+    else if (flags['interval-ms'] || flags['timeout-ms']) {
+      poll = { intervalMs: flags['interval-ms'], timeoutMs: flags['timeout-ms'] };
+    }
+    result = await client.workflows[command]({
+      workId: command === 'generate-ideas' ? undefined : requireFlag(flags, 'work-id', positionals[0]),
+      unitId: typeof flags['unit-id'] === 'string' ? flags['unit-id'] : undefined,
+      revision: parseRevision(flags),
+      executionMode: flags['execution-mode'],
+      creativeEngineMode: flags['creative-engine-mode'],
+      billingMode: payload.billingMode,
+      payload,
+      localResult: inlineLocalResult,
+      poll,
+    });
+  } else switch (command) {
     case 'manifest':
       result = await client.getManifest();
       break;
@@ -495,11 +530,6 @@ async function main() {
       result = await client.updateSharing(workId, payload);
       break;
     }
-    case 'generate-ideas': {
-      const payload = await readJsonPayload(flags, true);
-      result = await client.generateIdeas(payload);
-      break;
-    }
     case 'refine-outline': {
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const revision = parseRevision(flags, true);
@@ -512,13 +542,6 @@ async function main() {
       const revision = parseRevision(flags, true);
       const payload = await readJsonPayload(flags, false);
       result = await client.splitUnits(workId, revision, payload);
-      break;
-    }
-    case 'generate-subtitles': {
-      const workId = requireFlag(flags, 'work-id', positionals[0]);
-      const revision = parseRevision(flags, true);
-      const payload = await readJsonPayload(flags, true);
-      result = await client.generateSubtitles(workId, revision, payload);
       break;
     }
     case 'generate-assets': {
@@ -573,7 +596,8 @@ async function main() {
   } else {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   }
-  if (command === 'wait-job' && result && (result.needsReconcile || result.timedOut || result.status === 'failed')) {
+  const failed = (value) => value && (value.needsReconcile || value.timedOut || value.status === 'failed' || value.status === 'cancelled');
+  if (failed(result) || result?.jobs?.some(failed)) {
     process.exitCode = 2;
   }
 }

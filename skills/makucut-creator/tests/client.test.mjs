@@ -621,3 +621,152 @@ test('CLI asr-quota, payments-catalog and create-checkout hit the expected endpo
     });
   }
 });
+
+async function withWorkflowServer(handle, run) {
+  const server = createServer(async (req, res) => {
+    try {
+      let body = '';
+      for await (const chunk of req) body += chunk.toString();
+      const payload = body ? JSON.parse(body) : {};
+      const response = await handle(req, payload);
+      res.writeHead(response.status ?? 200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(response.body));
+    } catch (error) {
+      res.writeHead(500, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: error.message } }));
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    await run(createMakucutClient({ baseUrl, token: 'mc_dlg_fake_workflows' }), baseUrl);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+}
+
+const WORKFLOW_WORK = {
+  revision: 2,
+  title: 'Example',
+  outline: { hook: 'Original hook' },
+  assets: [{ id: 'ast_test', kind: 'character', files: [] }],
+  units: [{ id: 'uni_test', shots: [{ id: 'sht_test', referenceFrame: { startFrame: null, endFrame: null } }] }],
+};
+const WORKFLOW_PATH = '/api/v1/works/wrk_test';
+
+test('all eight workflows use their platform or delivery endpoints', async () => {
+  const expected = [
+    ['/api/v1/ideas/generate', { prompt: 'pitch', billingMode: 'platform' }],
+    [`${WORKFLOW_PATH}/outline/refine`, { revision: 2, instruction: 'refine' }],
+    [`${WORKFLOW_PATH}/assets/generate-batch`, { billingMode: 'platform' }],
+    [`${WORKFLOW_PATH}/subtitles/generate`, { source: 'voice' }],
+    [`${WORKFLOW_PATH}/audio/generate`, { kind: 'bgm' }],
+    [`${WORKFLOW_PATH}/units/uni_test/shots/generate`, { mode: 'storyboard_only' }],
+    [`${WORKFLOW_PATH}/units/uni_test/shots/generate`, { mode: 'frames_only', frameRole: 'start' }],
+    [`${WORKFLOW_PATH}/export/video-pack`, { revision: 2 }],
+  ];
+  const posts = [];
+  await withWorkflowServer((req, payload) => {
+    if (req.method === 'GET' && req.url === WORKFLOW_PATH) return { body: { work: WORKFLOW_WORK } };
+    if (req.method === 'GET' && req.url.startsWith('/api/v1/jobs/')) {
+      return { body: { job: { status: 'succeeded', id: req.url.split('/').at(-1) } } };
+    }
+    const [path, fields] = expected[posts.length];
+    assert.equal(req.url, path);
+    assert.ok(req.headers['idempotency-key']);
+    for (const [key, value] of Object.entries(fields)) assert.equal(payload[key], value);
+    posts.push(req.url);
+    if (posts.length <= 2) return { body: { billing: { chargedCredits: 1 } } };
+    return { status: 202, body: { job: { id: `job_${posts.length}`, status: 'queued', billing: { reservedCredits: 4 } } } };
+  }, async (client, baseUrl) => {
+    const input = { workId: 'wrk_test', executionMode: 'platform' };
+    const workflows = client.workflows;
+    assert.equal((await workflows['generate-ideas']({ ...input, payload: { prompt: 'pitch', genre: 'other' } })).platformCreditsEstimated, 1);
+    await workflows['generate-outline']({ ...input, payload: { instruction: 'refine' } });
+    assert.equal((await workflows['build-assets'](input)).platformCreditsEstimated, 4);
+    await workflows['generate-subtitles']({ ...input, payload: { source: 'voice' } });
+    await workflows['generate-music'](input);
+    await workflows['split-shots']({ ...input, unitId: 'uni_test' });
+    await workflows['render-shot-frames']({ ...input, payload: { frameRole: 'start' } });
+    const delivery = await workflows['deliver-work'](input);
+    assert.equal(delivery.executionMode, 'direct');
+    assert.equal(delivery.platformCreditsEstimated, 0);
+    assert.equal(delivery.downloadUrl, `${baseUrl}${WORKFLOW_PATH}/export/video-pack/job_8/download`);
+    assert.equal(delivery.studioUrl, `${baseUrl}/studio/works/wrk_test`);
+    assert.equal(delivery.previewUrl, `${baseUrl}/studio/works/wrk_test/preview?scope=full`);
+  });
+  assert.equal(posts.length, expected.length);
+});
+
+test('auto routes member jobs and basic text locally, stops on reconciliation and honors the membership gate', async () => {
+  let status = 'active';
+  const requests = [];
+  await withWorkflowServer((req, payload) => {
+    requests.push(req.url);
+    if (req.url === '/api/v1/membership/me') return { body: {
+      membership: { isMember: status === 'active', status, entitlements: { workerConcurrency: 1 } },
+      features: { localWorkerEnabled: true },
+    } };
+    if (req.url === '/api/v1/agent/manifest') return { body: { contractVersion: 1 } };
+    if (req.url === WORKFLOW_PATH && req.method === 'GET') return { body: { work: WORKFLOW_WORK } };
+    if (req.url === WORKFLOW_PATH && req.method === 'PATCH') {
+      assert.deepEqual(payload.outline, { hook: 'New hook' });
+      assert.equal(req.headers['if-match'], '"2"');
+      return { body: { revision: 3 } };
+    }
+    if (req.url === `${WORKFLOW_PATH}/local-worker-jobs`) {
+      assert.deepEqual(payload, { type: 'shot_first_frame', payload: { unitId: 'uni_test', shotId: 'sht_test' } });
+      assert.ok(req.headers['idempotency-key']);
+      return { status: 201, body: { job: { id: 'wjb_test', status: 'queued' } } };
+    }
+    if (req.url === `${WORKFLOW_PATH}/local-worker-jobs/wjb_test`) {
+      return { body: { job: { id: 'wjb_test', status: 'pending_reconcile' } } };
+    }
+    if (req.url === '/api/v1/ideas/generate') return { body: { billing: { chargedCredits: 1 } } };
+    throw new Error(`unexpected request: ${req.method} ${req.url}`);
+  }, async (client) => {
+    const workflows = client.workflows;
+    const input = { workId: 'wrk_test', payload: { instruction: 'Simplify' } };
+    const prompt = await workflows['generate-outline'](input);
+    assert.equal(prompt.promptTier, 'basic');
+    assert.equal(prompt.status, 'needs_local_text');
+    assert.match(prompt.basicPrompt, /Original hook/);
+    assert.equal(prompt.platformCreditsEstimated, 0);
+    const edited = await workflows['generate-outline']({ ...input, localResult: { outline: { hook: 'New hook' } } });
+    assert.equal(edited.revision, 3);
+    const frames = await workflows['render-shot-frames'](input);
+    assert.equal(frames.jobs[0].needsReconcile, true);
+    assert.equal(requests.filter((path) => path === `${WORKFLOW_PATH}/local-worker-jobs`).length, 1);
+    status = 'expired';
+    await assert.rejects(workflows['generate-outline']({ ...input, executionMode: 'local-worker' }), /active membership/);
+    const ideas = await workflows['generate-ideas']({ payload: { prompt: 'pitch', genre: 'other' } });
+    assert.equal(ideas.executionMode, 'platform');
+    assert.equal(ideas.platformCreditsEstimated, 1);
+  });
+});
+
+test('rejects embedded media and unavailable creative-engine mode, and redacts API error details', async () => {
+  const secret = 'private-stage-password';
+  const token = 'mc_dlg_test_workflow_secret';
+  let requests = 0;
+  const client = createMakucutClient({
+    token, basicAuth: `test@example.com:${secret}`,
+    fetchImpl: async () => {
+      requests++;
+      return jsonResponse({ error: {
+        code: 'BAD_REQUEST',
+        message: `Bad upload ${secret} ${token}`,
+        details: { apiKey: 'sk-fake-provider-key', note: `Bearer ${token}` },
+      } }, 400);
+    },
+  });
+  await assert.rejects(client.workflows['build-assets']({ workId: 'wrk_test', payload: { assets: [{ base64: 'AA==' }] } }), /filePath/);
+  await assert.rejects(client.workflows['generate-ideas']({ creativeEngineMode: 'platform_engine' }), /not available/);
+  assert.equal(requests, 0);
+  await assert.rejects(client.generateIdeas({}), (error) => {
+    const data = JSON.stringify({ message: error.message, context: error.context });
+    for (const value of [secret, token, 'sk-fake-provider-key']) assert.equal(data.includes(value), false);
+    assert.equal(error.code, 'BAD_REQUEST');
+    return true;
+  });
+});

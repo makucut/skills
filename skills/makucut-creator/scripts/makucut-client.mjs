@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { openAsBlob } from 'node:fs';
 import { basename, extname } from 'node:path';
+import { createMakucutWorkflows } from './makucut-workflows.mjs';
 
 export const DEFAULT_BASE_URL = 'https://makucut.com';
 
@@ -85,6 +86,22 @@ export function createMakucutClient(options = {}) {
   const basicAuth = options.basicAuth ? String(options.basicAuth).trim() : '';
   const extraHeaders = options.extraHeaders ?? {};
   const fetchFn = options.fetchImpl ?? globalThis.fetch;
+  const basicPassword = basicAuth.slice(basicAuth.indexOf(':') + 1);
+  const secrets = [token, basicAuth, basicPassword, Buffer.from(basicAuth).toString('base64')].filter(Boolean);
+
+  function redact(value) {
+    if (typeof value === 'string') {
+      let safe = value;
+      for (const secret of secrets) safe = safe.replaceAll(secret, '[redacted]');
+      return safe.replace(/\b(?:mc_(?:dlg|wrk)_|sk[-_])[\w-]+/gi, '[redacted]')
+        .replace(/\b(Bearer|Basic)\s+[\w+./=-]+/gi, '$1 [redacted]');
+    }
+    if (Array.isArray(value)) return value.map(redact);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => !/authorization|token|password|secret|api[_-]?key|credential/i.test(key))
+      .map(([key, entry]) => [redact(key), redact(entry)]));
+  }
 
   if (typeof fetchFn !== 'function') {
     throw new Error('Fetch implementation is required (Node 22+ built-in fetch or custom fetchImpl).');
@@ -152,11 +169,12 @@ export function createMakucutClient(options = {}) {
     }
 
     const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
-    const res = await fetchFn(url, {
-      method,
-      headers,
-      body: bodyInit,
-    });
+    let res;
+    try {
+      res = await fetchFn(url, { method, headers, body: bodyInit, redirect: 'error' });
+    } catch (error) {
+      throw new Error(redact(error instanceof Error ? error.message : 'Makucut network request failed.'));
+    }
 
     if (res.status === 204) {
       return { ok: true };
@@ -177,7 +195,7 @@ export function createMakucutClient(options = {}) {
         parsed && typeof parsed === 'object' && 'error' in parsed && parsed.error
           ? parsed.error
           : { code: 'HTTP_ERROR', message: text || `Request failed with status ${res.status}` };
-      throw new MakucutApiError(res.status, errBody);
+      throw new MakucutApiError(res.status, redact(errBody));
     }
 
     return parsed;
@@ -188,15 +206,9 @@ export function createMakucutClient(options = {}) {
    * @param {string} filePath
    */
   async function readFileAsBlob(filePath) {
-    const bytes = await readFile(filePath);
     const mimeType = inferMimeType(filePath);
-    const filename = basename(filePath);
-    return {
-      blob: new Blob([bytes], { type: mimeType }),
-      filename,
-      mimeType,
-      byteSize: bytes.byteLength,
-    };
+    const blob = await openAsBlob(filePath, { type: mimeType });
+    return { blob, filename: basename(filePath) };
   }
 
   /**
@@ -250,10 +262,18 @@ export function createMakucutClient(options = {}) {
     return latest;
   }
 
-  return {
+  const client = {
     // --- Discovery & Account ---
     getManifest: () => request('/api/v1/agent/manifest', { auth: false }),
     whoami: () => request('/api/v1/me'),
+    getMembership: () => request('/api/v1/membership/me'),
+    createLocalWorkerJob: (workId, type, payload) => request(
+      `/api/v1/works/${enc(workId)}/local-worker-jobs`,
+      { method: 'POST', idempotencyKey: true, body: { type, payload } },
+    ),
+    getLocalWorkerJob: (workId, jobId) => request(
+      `/api/v1/works/${enc(workId)}/local-worker-jobs/${enc(jobId)}`,
+    ),
     getPresets: () => request('/api/v1/presets'),
     listWorks: () => request('/api/v1/works'),
     getWork: (workId) => request(`/api/v1/works/${enc(workId)}`),
@@ -517,51 +537,62 @@ export function createMakucutClient(options = {}) {
      * @param {string} jobId
      * @param {{ intervalMs?: number, timeoutMs?: number }} [pollOptions]
      */
-    waitJob: async (jobId, pollOptions = {}) => {
-      const intervalMs = Math.max(10, Number(pollOptions.intervalMs ?? 2000));
-      const timeoutMs = Math.max(intervalMs, Number(pollOptions.timeoutMs ?? 300_000));
-      const deadline = Date.now() + timeoutMs;
-
-      while (true) {
-        const res = await request(`/api/v1/jobs/${enc(jobId)}`);
-        const job = res?.job ?? res;
-        const status = job?.status;
-
-        if (status === 'pending_reconcile') {
-          return {
-            job,
-            status,
-            terminal: false,
-            needsReconcile: true,
-            timedOut: false,
-            message:
-              'Job entered pending_reconcile. Stopped polling without retrying; report jobId to the user to reconcile in Studio.',
-          };
-        }
-
-        if (TERMINAL_JOB_STATUSES.has(status)) {
-          return {
-            job,
-            status,
-            terminal: true,
-            needsReconcile: false,
-            timedOut: false,
-          };
-        }
-
-        if (Date.now() >= deadline) {
-          return {
-            job,
-            status,
-            terminal: false,
-            needsReconcile: false,
-            timedOut: true,
-            message: `Timed out after ${timeoutMs}ms waiting for job ${jobId} (last status: ${status}).`,
-          };
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, intervalMs));
-      }
-    },
+    waitJob: (jobId, pollOptions = {}) => pollJob(() => client.getJob(jobId), jobId, pollOptions),
+    waitLocalWorkerJob: (workId, jobId, pollOptions = {}) =>
+      pollJob(() => client.getLocalWorkerJob(workId, jobId), jobId, pollOptions),
   };
+
+  async function pollJob(getJob, jobId, pollOptions) {
+    const interval = Number(pollOptions.intervalMs ?? 2000);
+    const timeout = Number(pollOptions.timeoutMs ?? 300_000);
+    if (!Number.isFinite(interval) || interval <= 0 || !Number.isFinite(timeout) || timeout <= 0) {
+      throw new Error('Polling interval and timeout must be positive numbers.');
+    }
+    const intervalMs = Math.max(10, interval);
+    const timeoutMs = Math.max(intervalMs, timeout);
+    const deadline = Date.now() + timeoutMs;
+
+    while (true) {
+      const res = await getJob();
+      const job = res?.job ?? res;
+      const status = job?.status;
+
+      if (status === 'pending_reconcile') {
+        return {
+          job,
+          status,
+          terminal: false,
+          needsReconcile: true,
+          timedOut: false,
+          message:
+            'Job entered pending_reconcile. Stopped polling without retrying; report jobId to the user to reconcile in Studio.',
+        };
+      }
+
+      if (TERMINAL_JOB_STATUSES.has(status)) {
+        return {
+          job,
+          status,
+          terminal: true,
+          needsReconcile: false,
+          timedOut: false,
+        };
+      }
+
+      if (Date.now() >= deadline) {
+        return {
+          job,
+          status,
+          terminal: false,
+          needsReconcile: false,
+          timedOut: true,
+          message: `Timed out after ${timeoutMs}ms waiting for job ${jobId} (last status: ${status}).`,
+        };
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
+  }
+
+  return { ...client, workflows: createMakucutWorkflows(client, { baseUrl, resolveRevision }) };
 }

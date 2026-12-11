@@ -1,0 +1,340 @@
+export const WORKFLOW_COMMANDS = Object.freeze([
+  'generate-ideas', 'generate-outline', 'build-assets', 'generate-subtitles',
+  'generate-music', 'split-shots', 'render-shot-frames', 'deliver-work',
+]);
+
+const WORKFLOW_MODES = new Set(['auto', 'platform', 'local-worker']);
+const LOCAL_TEXT_TASKS = {
+  'generate-ideas': 'Propose five distinct short-video ideas. Return JSON as {"ideas":[{"title":"","synopsis":"","detail":""}]}.',
+  'generate-outline': 'Write or refine a linear short-video outline. Return JSON as {"outline":{"hook":"","progression":"","ending":"","notes":"","fountain":""}}.',
+  'split-shots': 'Break the outline or selected unit into shots. Return JSON as {"units":[{"title":"","outline":"","script":"","shots":[{"title":"","startMs":0,"endMs":1000,"visualNotes":"","prompt":""}]}]}.',
+  'generate-subtitles': 'Write a concise narration script for this short video. Return JSON as {"scriptText":""}.',
+};
+
+function nonempty(value, label) {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required.`);
+  return value;
+}
+
+function validFilePath(filePath) {
+  const path = nonempty(filePath, 'filePath');
+  if (/^(?:data:|[a-z]+:\/\/)|\0/i.test(path)) throw new Error('Provide a local file path.');
+  return path;
+}
+
+function assertNoInlineMedia(value) {
+  if (Array.isArray(value)) {
+    value.forEach(assertNoInlineMedia);
+  } else if (value && typeof value === 'object') {
+    for (const [key, entry] of Object.entries(value)) {
+      if (/base64|^b64(?:_|$)/i.test(key)) throw new Error('Media uploads require a local filePath.');
+      assertNoInlineMedia(entry);
+    }
+  }
+}
+
+function estimate(...values) {
+  if (values.length === 0) return 0;
+  return values.every((value) => Number.isFinite(value)) ? values.reduce((sum, value) => sum + value, 0) : null;
+}
+
+function wrapped(executionMode, result, platformCreditsEstimated = result.platformCreditsEstimated ?? (executionMode === 'platform' ? null : 0)) {
+  return { ...result, executionMode, platformCreditsEstimated };
+}
+
+function beginBasicText(command, context) {
+  return wrapped('local-worker', {
+    status: 'needs_local_text',
+    promptTier: 'basic',
+    outputSchemaVersion: 1,
+    basicPrompt: `${LOCAL_TEXT_TASKS[command]}\n\nInput JSON:\n${JSON.stringify(context)}`,
+  });
+}
+
+function immediateCredits(response) {
+  return response.billing?.chargedCredits ?? undefined;
+}
+
+function requireList(value, label) {
+  if (!Array.isArray(value) || value.length === 0) throw new Error(`${label} must contain at least one item.`);
+  return value;
+}
+
+export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
+  async function resolveMode(input) {
+    const mode = input.executionMode ?? (input.billingMode === 'byok' ? 'local-worker' : 'auto');
+    if (!WORKFLOW_MODES.has(mode)) throw new Error('executionMode must be auto, platform, or local-worker.');
+    if (input.creativeEngineMode === 'platform_engine') {
+      throw new Error('The professional platform Creative Engine is not available yet.');
+    }
+    if (input.creativeEngineMode !== undefined && input.creativeEngineMode !== 'basic') {
+      throw new Error('creativeEngineMode must be basic or platform_engine.');
+    }
+    if (mode === 'platform' || input.billingMode === 'platform') return { mode: 'platform' };
+    const [account] = await Promise.all([client.getMembership(), client.getManifest()]);
+    const eligible = account?.membership?.isMember === true && account.membership.status === 'active'
+      && Number(account.membership.entitlements?.workerConcurrency) > 0;
+    if (eligible && account.features?.localWorkerEnabled === true) return { ...account, mode: 'local-worker' };
+    if (mode === 'local-worker') {
+      throw new Error('Local Worker requires an active membership with Worker access on this site.');
+    }
+    return { mode: 'platform' };
+  }
+
+  async function finishJob(response, { poll, workId }, local = false) {
+    const job = response?.job;
+    if (typeof job?.id !== 'string') throw new Error('Makucut did not return a job ID.');
+    const platformCreditsEstimated = local ? 0 : job.billing?.reservedCredits ?? null;
+    if (job.status === 'succeeded') return { job, status: job.status, platformCreditsEstimated };
+    if (poll === false) return { job, status: job.status, platformCreditsEstimated };
+    const waited = local
+      ? await client.waitLocalWorkerJob(workId, job.id, poll)
+      : await client.waitJob(job.id, poll);
+    return { ...waited, platformCreditsEstimated };
+  }
+
+  async function localJob(input, type, payload) {
+    const queued = await client.createLocalWorkerJob(input.workId, type, payload);
+    return finishJob(queued, input, true);
+  }
+
+  async function getWork(workId) {
+    const { work } = await client.getWork(workId);
+    if (!work || !Number.isInteger(work.revision)) throw new Error('Makucut did not return a work revision.');
+    return work;
+  }
+
+  const commands = {
+    async 'generate-ideas'(input, { mode }) {
+      const { payload, localResult } = input;
+      if (mode === 'platform') {
+        const result = await client.generateIdeas({ ...payload, billingMode: 'platform' });
+        return wrapped(mode, result, immediateCredits(result));
+      }
+      if (!localResult) return beginBasicText('generate-ideas', { prompt: payload.prompt, genre: payload.genre });
+      const ideas = requireList(localResult.ideas, 'ideas').map(({ title, synopsis, detail }) => ({
+        title: nonempty(title, 'title'),
+        synopsis: nonempty(synopsis, 'synopsis'),
+        detail: nonempty(detail, 'detail'),
+      }));
+      return wrapped(mode, { ideas, count: ideas.length, status: 'succeeded' });
+    },
+
+    async 'generate-outline'(input, { mode }) {
+      const { workId, payload, localResult } = input;
+      if (mode === 'platform') {
+        const revision = await resolveRevision(workId, input.revision);
+        const result = await client.refineOutline(workId, revision, { ...payload, billingMode: 'platform' });
+        return wrapped(mode, result, immediateCredits(result));
+      }
+      const work = await getWork(workId);
+      if (!localResult) return beginBasicText('generate-outline', {
+        title: work.title, outline: work.outline, instruction: payload.instruction,
+      });
+      const outline = localResult.outline;
+      const cleanOutline = Object.fromEntries(['hook', 'progression', 'ending', 'notes', 'fountain']
+        .filter((field) => typeof outline?.[field] === 'string').map((field) => [field, outline[field]]));
+      if (!Object.values(cleanOutline).some((value) => value.trim())) throw new Error('outline must contain text.');
+      return wrapped(mode, await client.patchWork(workId, input.revision ?? work.revision, { outline: cleanOutline }));
+    },
+
+    async 'build-assets'(input, { mode }) {
+      const { workId, payload } = input;
+      let revision = await resolveRevision(workId, input.revision);
+      const assets = [];
+      const generatedIds = [];
+      for (const entry of payload.assets ?? []) {
+        const { filePath, role, ...asset } = entry;
+        if (filePath !== undefined) validFilePath(filePath);
+        const created = await client.createAsset(workId, revision, asset);
+        revision = created.revision;
+        if (filePath) {
+          const uploaded = await client.uploadAssetFile(workId, created.asset.id, filePath, { revision, role, kind: asset.kind });
+          revision = uploaded.revision;
+          assets.push(uploaded.asset ?? created.asset);
+        } else {
+          assets.push(created.asset);
+          if (asset.kind !== 'sfx') generatedIds.push(created.asset.id);
+        }
+      }
+      const assetIds = payload.assetIds ?? generatedIds;
+      if (payload.generate === false || (assets.length > 0 && assetIds.length === 0)) return wrapped('direct', { assets, revision });
+      if (mode === 'platform') {
+        const { scope, quote } = payload;
+        const queued = await client.generateAssetsBatch(workId, revision, { assetIds, scope, quote, billingMode: 'platform' });
+        return wrapped(mode, { assets, ...await finishJob(queued, input) });
+      }
+      const work = await getWork(workId);
+      const targets = work.assets.filter((asset) =>
+        asset.kind !== 'sfx' && (assetIds.length ? assetIds.includes(asset.id) : payload.scope === 'all' || !asset.files?.length));
+      const jobs = [];
+      for (const asset of targets) {
+        const outcome = await localJob(input, 'asset_image', { assetId: asset.id });
+        jobs.push(outcome);
+        if (outcome.status !== 'succeeded') break;
+      }
+      return wrapped(mode, { assets, jobs });
+    },
+
+    async 'generate-subtitles'(input, { mode }) {
+      const { workId, payload, localResult } = input;
+      const source = payload.source ?? 'outline';
+      if (mode === 'local-worker') {
+        if (source === 'voice' && !payload.preserveScriptText) return wrapped(mode, await localJob(input, 'subtitles', {}));
+        if (source === 'video' || source === 'voice') {
+          throw new Error('This subtitle mode requires explicit platform execution or a local script.');
+        }
+        const work = await getWork(workId);
+        const scriptText = localResult?.scriptText ?? payload.scriptText
+          ?? (source === 'script' ? work.audioMaster?.subtitles?.scriptText : undefined);
+        if (!scriptText?.trim()) return beginBasicText('generate-subtitles', { outline: work.outline, language: payload.language });
+        const saved = await client.patchWork(workId, input.revision ?? work.revision, {
+          audioMaster: { subtitles: { scriptText, enabled: true } },
+        });
+        return wrapped(mode, await client.generateSubtitles(workId, saved.revision ?? saved.work?.revision, { source: 'script', language: payload.language }));
+      }
+      const revision = await resolveRevision(workId, input.revision);
+      const queued = await client.generateSubtitles(workId, revision, { ...payload, source, billingMode: 'platform' });
+      return queued.job
+        ? wrapped(mode, await finishJob(queued, input))
+        : wrapped(mode, queued, immediateCredits(queued));
+    },
+
+    async 'generate-music'(input, account) {
+      const { workId, payload } = input;
+      const revision = await resolveRevision(workId, input.revision);
+      if (payload.filePath !== undefined) return wrapped('direct', await client.uploadAudioFile(
+        workId, validFilePath(payload.filePath), { kind: 'bgm', revision },
+      ));
+      if (account.mode === 'local-worker') {
+        if (account.features?.localWorkerMusicEnabled !== true) {
+          throw new Error('Upload music generated on your device with filePath, or explicitly select platform mode.');
+        }
+        if (payload.prompt) await client.patchWork(workId, revision, { audioMaster: { bgm: { prompt: payload.prompt } } });
+        return wrapped(account.mode, await localJob(input, 'music', { target: 'music' }));
+      }
+      const queued = await client.generateAudio(workId, revision, { ...payload, kind: 'bgm', billingMode: 'platform' });
+      return wrapped(account.mode, await finishJob(queued, input));
+    },
+
+    async 'split-shots'(input, { mode }) {
+      const { workId, unitId, payload, localResult } = input;
+      let work = await getWork(workId);
+      let revision = input.revision ?? work.revision;
+      if (unitId && !work.units.some((unit) => unit.id === unitId)) throw new Error('The selected unit does not exist.');
+      if (mode === 'local-worker') {
+        if (!localResult) return beginBasicText('split-shots', {
+          outline: work.outline,
+          unit: work.units.find((unit) => unit.id === unitId)?.outline,
+          instruction: payload.instruction,
+        });
+        const units = requireList(localResult.units, 'units');
+        if (unitId && units.length !== 1) throw new Error('Return one unit when a unitId is selected.');
+        const shots = [];
+        for (const unit of units) {
+          let target = unitId;
+          if (!target) {
+            const created = await client.createUnit(workId, revision, { title: unit.title, outline: unit.outline, script: unit.script });
+            target = created.unit.id;
+            revision = created.revision;
+          }
+          for (const shot of requireList(unit.shots, 'shots')) {
+            const created = await client.createShot(workId, target, revision, shot);
+            revision = created.revision;
+            shots.push(created.shot);
+          }
+        }
+        return wrapped(mode, { shots, revision });
+      }
+      const jobs = [];
+      const credits = [];
+      if (work.units.length === 0) {
+        const split = await client.splitUnits(workId, revision, {
+          targetUnitCount: payload.targetUnitCount, quote: payload.unitsQuote, billingMode: 'platform',
+        });
+        credits.push(immediateCredits(split));
+        work = await getWork(workId);
+        revision = work.revision;
+      }
+      const targets = work.units.filter((unit) => !unitId || unit.id === unitId);
+      for (const unit of targets) {
+        const queued = await client.generateShots(workId, unit.id, revision, {
+          mode: 'storyboard_only', scope: payload.scope, instruction: payload.instruction,
+          quote: payload.quotes?.[unit.id], billingMode: 'platform',
+        });
+        const outcome = await finishJob(queued, input);
+        jobs.push(outcome);
+        credits.push(outcome.platformCreditsEstimated);
+        if (outcome.status !== 'succeeded') break;
+        revision = (await getWork(workId)).revision;
+      }
+      return wrapped(mode, { jobs, revision }, estimate(...credits));
+    },
+
+    async 'render-shot-frames'(input, { mode }) {
+      const { workId, unitId, payload } = input;
+      const work = await getWork(workId);
+      let revision = input.revision ?? work.revision;
+      const units = work.units.filter((unit) => !unitId || unit.id === unitId);
+      if (unitId && units.length === 0) throw new Error('The selected unit does not exist.');
+      const jobs = [];
+      const roles = payload.frameRole ? [payload.frameRole] : ['start', 'end'];
+      if (roles.some((role) => role !== 'start' && role !== 'end')) throw new Error('frameRole must be start or end.');
+      for (const unit of units) {
+        const shots = unit.shots.filter((shot) => !payload.shotIds?.length || payload.shotIds.includes(shot.id));
+        if (!shots.length) continue;
+        for (const role of roles) {
+          if (mode === 'platform') {
+            const quote = payload.quotes?.[unit.id]?.[role];
+            const queued = await client.generateShots(workId, unit.id, revision, {
+              mode: 'frames_only', frameRole: role, shotIds: shots.map((shot) => shot.id),
+              scope: payload.scope, quote, billingMode: 'platform',
+            });
+            const outcome = await finishJob(queued, input);
+            jobs.push(outcome);
+            if (outcome.status !== 'succeeded') return wrapped(mode, { jobs }, estimate(...jobs.map((job) => job.platformCreditsEstimated)));
+            revision = (await getWork(workId)).revision;
+            continue;
+          }
+          for (const shot of shots) {
+            const media = shot.referenceFrame?.[role === 'start' ? 'startFrame' : 'endFrame'];
+            if (media && payload.scope !== 'all' && !(payload.scope === 'stale_and_missing' && shot.stale)) continue;
+            const outcome = await localJob(input, role === 'start' ? 'shot_first_frame' : 'shot_last_frame', { unitId: unit.id, shotId: shot.id });
+            jobs.push(outcome);
+            if (outcome.status !== 'succeeded') return wrapped(mode, { jobs });
+          }
+        }
+      }
+      return wrapped(mode, { jobs, revision }, estimate(...jobs.map((job) => job.platformCreditsEstimated)));
+    },
+
+    async 'deliver-work'(input) {
+      const { workId, payload } = input;
+      const work = await getWork(workId);
+      const revision = input.revision ?? work.revision;
+      const { includeRawAudio, includeSubtitles } = payload;
+      const exported = await client.exportVideoPack(workId, revision, { includeRawAudio, includeSubtitles });
+      const outcome = await finishJob(exported, input);
+      const workUrl = new URL(`/studio/works/${encodeURIComponent(workId)}`, baseUrl);
+      const candidate = outcome.status === 'succeeded' && payload.submitCandidate === true
+        ? await client.submitCandidate(workId, revision, payload.candidate)
+        : undefined;
+      return wrapped('direct', {
+        ...outcome, workId, revision, studioUrl: workUrl.href,
+        previewUrl: candidate?.release?.previewUrl ?? new URL(`${workUrl.pathname}/preview?scope=full`, baseUrl).href,
+        downloadUrl: outcome.status === 'succeeded'
+          ? new URL(`/api/v1/works/${encodeURIComponent(workId)}/export/video-pack/${encodeURIComponent(exported.job.id)}/download`, baseUrl).href
+          : null,
+      }, 0);
+    },
+  };
+
+  return Object.freeze(Object.fromEntries(WORKFLOW_COMMANDS.map((command) => [command, async (options = {}) => {
+    const input = { ...options, payload: options.payload ?? {} };
+    assertNoInlineMedia(input.payload);
+    if (command !== 'generate-ideas') nonempty(input.workId, 'workId');
+    const fileOnly = command === 'generate-music' && input.payload.filePath !== undefined;
+    const delivery = command === 'deliver-work';
+    return commands[command](input, fileOnly || delivery ? { mode: 'local-worker' } : await resolveMode(input));
+  }])));
+}
