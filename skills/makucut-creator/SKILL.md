@@ -93,7 +93,7 @@ A single work can mix both modes. For example, generate clips with your own vide
 
 Use this when the creator wants to use local models, ComfyUI, local TTS, editing assets, or external image/video tools, and treat Makucut as a pre-render studio, storyboard workspace, and H5 preview/review surface. The user's provider key stays on their machine; never ask for it. Final render and publishing are outside Makucut.
 
-Follow these steps in order. After each write, capture the returned revision before continuing.
+Follow these steps in order. After each write, capture the returned revision before continuing. For an audio-first work, upload the audio and save timed cues (steps 8–9) before creating units and shots (steps 5–7).
 
 1. `node "${SKILL_DIR}/scripts/makucut.mjs" manifest` — confirm the contract version, upload limits, and categories.
 2. `node "${SKILL_DIR}/scripts/makucut.mjs" whoami` — verify token permissions and the current account.
@@ -107,6 +107,14 @@ Follow these steps in order. After each write, capture the returned revision bef
 10. Run `node "${SKILL_DIR}/scripts/makucut.mjs" get-work --work-id <wrk_...>` and verify the draft, units, shots, and audio files. Return the work title and Studio entry point. Successful read-back and a playable draft are the delivery criteria.
 
 Studio playback uses a separate main voiceover/BGM track. Audio embedded in uploaded shot clips is muted by default. Upload a separate main voiceover when dialogue must be audible. See [audio and subtitle conventions](references/work-format.md#2a-subtitles-and-alignment).
+
+### Agent-authored storyboard with platform first frames
+
+The Agent may author the idea, visual direction, outline or audio treatment, units, and shot descriptions itself. Write them through `create-work`, `patch-work`, `upsert-unit`, and `upsert-shot`. For an audio-first workflow, upload the actual audio and write the confirmed timed cues before creating units or shots. Respect the stage message if the work requires configuration or timing confirmation.
+
+- Read the draft back with `get-work`. Check each shot has its saved first-frame description, timing, and asset references. Use `framePrompts.startFrame` or the legacy `prompt` field according to the live contract.
+- If only the images need platform generation, quote `shot_frame` for the intended number of images. Call `generate-shots` with `{"mode":"frames_only","scope":"missing","frameRole":"start","shotIds":["<existing-shot-id>"]}` for each relevant unit and wait for its job. No platform idea, outline, unit, storyboard, or video generation is needed. A supplied image can instead be uploaded with `upload-shot --slot referenceFrame`.
+- Re-read the draft and require a populated `referenceFrame.startFrame` on every shot for delivery. Open the authenticated Studio draft preview at `${MAKUCUT_BASE_URL}/studio/works/<workId>/preview?scope=full` to play timed stills and the existing audio. Candidate submission and sharing are separate actions.
 
 ### Export, submit, and share
 
