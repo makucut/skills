@@ -14,6 +14,63 @@ const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = join(__dirname, '..');
 
+test('CLI deletes and reorders units and shots with the supplied revision', async (t) => {
+  const work = '/api/v1/works/wrk_test';
+  const unit = work + '/units/uni_test';
+  const calls = [];
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const rawBody = Buffer.concat(chunks).toString('utf8');
+    calls.push({
+      method: req.method, path: req.url, revision: req.headers['if-match'],
+      body: rawBody ? JSON.parse(rawBody) : null,
+    });
+    res.setHeader('content-type', 'application/json');
+    if (req.headers['if-match'] === '"1"') {
+      res.writeHead(409);
+      res.end(JSON.stringify({ error: { code: 'REVISION_CONFLICT', message: 'Stale revision' } }));
+      return;
+    }
+    res.end(JSON.stringify({ ok: true, revision: 7 + calls.length }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const run = (...args) => execFileAsync(process.execPath, [
+    join(SKILL_ROOT, 'scripts/makucut.mjs'), ...args, '--work-id', 'wrk_test',
+  ], {
+    env: {
+      ...process.env, MAKUCUT_BASE_URL: 'http://127.0.0.1:' + server.address().port,
+      MAKUCUT_TOKEN: 'mc_dlg_test', MAKUCUT_BASIC_AUTH: '',
+    },
+  });
+
+  const unitOrder = ['uni_next', 'uni_test'];
+  const shotOrder = ['sht_next', 'sht_test'];
+  const commands = [
+    ['reorder-units', '--json', JSON.stringify({ unitIds: unitOrder })],
+    ['reorder-shots', '--unit-id', 'uni_test', '--json', JSON.stringify({ shotIds: shotOrder })],
+    ['delete-shot', '--unit-id', 'uni_test', '--shot-id', 'sht_test'],
+    ['delete-unit', '--unit-id', 'uni_test'],
+  ];
+  for (const [i, args] of commands.entries()) {
+    const { stdout } = await run(...args, '--revision', String(7 + i));
+    assert.deepEqual(JSON.parse(stdout), { ok: true, revision: 8 + i });
+  }
+  assert.deepEqual(calls, [
+    { method: 'PUT', path: work + '/units/order', revision: '"7"', body: { unitIds: unitOrder, revision: 7 } },
+    { method: 'PUT', path: unit + '/shots/order', revision: '"8"', body: { shotIds: shotOrder, revision: 8 } },
+    { method: 'DELETE', path: unit + '/shots/sht_test', revision: '"9"', body: null },
+    { method: 'DELETE', path: unit, revision: '"10"', body: null },
+  ]);
+
+  await assert.rejects(run(...commands[3], '--revision'), /--revision/);
+  assert.equal(calls.length, 4, 'missing revision must not send a write request');
+  await assert.rejects(run(...commands[3], '--revision', '1'), /409.*REVISION_CONFLICT/);
+  assert.equal(calls.length, 5, 'revision conflicts are not retried');
+});
+
+
 // Minimal valid 1x1 PNG binary
 const TINY_PNG_BYTES = Buffer.from(
   '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082',

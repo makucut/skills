@@ -31,10 +31,14 @@ Mode A — Direct Upload & Editing (0 Credits):
   create-unit --work-id <id> --revision <n> --json '{}'
   patch-unit --work-id <id> --unit-id <id> --revision <n> --json '{}'
   upsert-unit --work-id <id> [--unit-id <id>] --revision <n> --json '{}'
+  delete-unit --work-id <id> --unit-id <id> --revision <n>
+  reorder-units --work-id <id> --revision <n> --json '{"unitIds":["<id>", "..."]}'
   set-recipe --work-id <id> --unit-id <id> --revision <n> --json '{}'
   create-shot --work-id <id> --unit-id <id> --revision <n> --json '{}'
   patch-shot --work-id <id> --unit-id <id> --shot-id <id> --revision <n> --json '{}'
   upsert-shot --work-id <id> --unit-id <id> [--shot-id <id>] --revision <n> --json '{}'
+  delete-shot --work-id <id> --unit-id <id> --shot-id <id> --revision <n>
+  reorder-shots --work-id <id> --unit-id <id> --revision <n> --json '{"shotIds":["<id>", "..."]}'
   upload-shot --work-id <id> --unit-id <id> --shot-id <id> --file <path> [--slot referenceFrame|videoClip] [--revision <n>]
   create-asset --work-id <id> --revision <n> --json '{}'
   upload-asset --work-id <id> --asset-id <id> --file <path> [--role <role> | --view <view>] [--kind <kind>] [--revision <n>] [--replace-file-id <id>]
@@ -123,6 +127,7 @@ function requireFlag(flags, name, fallback) {
  */
 function parseRevision(flags, required = false) {
   const raw = flags.revision;
+  if (raw === true) throw new Error('Missing required option value: --revision <positive integer>');
   if (raw === undefined || raw === false) {
     if (required) throw new Error('Missing required option: --revision <positive integer>');
     return undefined;
@@ -337,6 +342,20 @@ async function main() {
         : await client.createUnit(workId, revision, payload);
       break;
     }
+    case 'delete-unit': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const revision = parseRevision(flags, true);
+      result = await client.deleteUnit(workId, unitId, revision);
+      break;
+    }
+    case 'reorder-units': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.reorderUnits(workId, revision, payload);
+      break;
+    }
     case 'set-recipe': {
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const unitId = requireFlag(flags, 'unit-id', positionals[1]);
@@ -371,6 +390,22 @@ async function main() {
       result = shotId
         ? await client.patchShot(workId, unitId, shotId, revision, payload)
         : await client.createShot(workId, unitId, revision, payload);
+      break;
+    }
+    case 'delete-shot': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const shotId = requireFlag(flags, 'shot-id', positionals[2]);
+      const revision = parseRevision(flags, true);
+      result = await client.deleteShot(workId, unitId, shotId, revision);
+      break;
+    }
+    case 'reorder-shots': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const unitId = requireFlag(flags, 'unit-id', positionals[1]);
+      const revision = parseRevision(flags, true);
+      const payload = await readJsonPayload(flags, true);
+      result = await client.reorderShots(workId, unitId, revision, payload);
       break;
     }
     case 'upload-shot': {
