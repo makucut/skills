@@ -146,11 +146,41 @@ Authorization: Bearer <temporary work key>
 Use the email address as the Basic Auth username. Never use the applicant's
 Gmail account password. Stop using the work key after its stated expiration.
 
-## Test Station
+## Test Station Access
 
 The test-station URL is supplied privately in the work-key email. Do not publish
 or hard-code internal hostnames. Use the exact URL and credentials from the
 email in the browser's Basic Auth prompt.
+
+Keep the three credential types separate:
+
+- Browser Basic Auth uses the email address as the username and the temporary
+  work-key email password as the password.
+- The task API uses the same temporary work key as `Authorization: Bearer`.
+- A Makucut delegation token (`mc_dlg_...`) is separate and is used only by the
+  Creator Skill through its private connection flow. Never use a delegation token
+  as Basic Auth or a Basic Auth password as a delegation token.
+
+If the `dev-viewer` toolkit is installed, save the browser credential in its
+private site file instead of editing shell startup files or environment
+variables:
+
+```bash
+dev-viewer connect <email-from-invite> \
+  --url "<test-station URL from invite>" \
+  --password-stdin
+```
+
+Run the command, paste the temporary password on stdin, and end stdin with
+Ctrl-D. The command writes a `0600` private dotenv file and returns its path. It
+must not be given the password in chat, command arguments, logs, screenshots, or
+`.zshrc`. For one HTTP request, load that generated file in the current process
+and clear the variables afterward; do not export them globally.
+
+Operators with both SSH aliases may select the management path with
+`dev-viewer use mac-local` or `dev-viewer use mac-remote`, or override one call
+with `--host`. External collaborators normally do not need and must not request
+SSH access.
 
 This is a test environment. Do not treat test data, generated content, or
 availability as production commitments.
