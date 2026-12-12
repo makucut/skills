@@ -90,9 +90,7 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 ## Creator quick start
 
 ```bash
-export MAKUCUT_BASE_URL="https://makucut.com"
-export MAKUCUT_TOKEN="mc_dlg_..."   # Studio → Account & Credits → Agent Delegation
-
+node "$SKILL_DIR/scripts/makucut.mjs" connect --base-url "https://makucut.com"
 node "$SKILL_DIR/scripts/makucut.mjs" manifest
 node "$SKILL_DIR/scripts/makucut.mjs" whoami
 ```
@@ -108,7 +106,7 @@ Makucut does not expose a standalone public API key. Agents use a **delegation t
 1. The international site is currently invite-only. Email `support@makucut.com` with your use case and contact details, or start at [makucut.com](https://makucut.com).
 2. After approval, sign in with X at [makucut.com/studio](https://makucut.com/studio/).
 3. Open **Account & Credits → Agent Delegation**, create a token, and scope it by expiry, works, and allowed modes.
-4. Put the token only in `MAKUCUT_TOKEN`. Never share it, paste it into chat, or commit it.
+4. Run `connect` in a terminal and paste the token at its hidden prompt. It is saved to `~/.config/makucut/creator.env` with mode `0600`; never share it, paste it into chat, or commit it.
 
 **Provider keys:** The supported flow never sends your provider key to Makucut. Do not upload, paste, or send a provider key to Makucut or this Skill. For BYOK, keep the key in your local environment or keyrotator Keychain, generate on your own machine, and upload only the intermediate assets. Studio no longer exposes BYOK key entry. Legacy backend endpoints for server-side key custody may still exist in the private codebase and are being deleted; the product has not opened publicly, so there is no real user key data to migrate.
 
@@ -116,7 +114,7 @@ Makucut does not expose a standalone public API key. Agents use a **delegation t
 
 ## Security
 
-- Read `MAKUCUT_TOKEN` only from the environment. Never print it in chat, logs, commits, or screenshots.
+- Read `MAKUCUT_TOKEN` only from the private saved connection, an explicitly supplied environment fallback, or the hidden `connect` prompt. Never print it in chat, logs, commits, or screenshots.
 - Never upload provider keys. Use local environment variables or keyrotator for BYOK, and let a Local Worker or local Agent call the provider directly.
 - For upload-only workflows, issue the narrowest token: `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]`. This marker only disables platform billing; it does not authorize Makucut to store a provider key.
 - Never retry a `pending_reconcile` job. Give the `jobId` to the user and ask them to check its status in Studio so credits are not charged twice.
