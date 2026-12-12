@@ -145,6 +145,28 @@ test('sends Authorization: Bearer mc_dlg_* and Idempotency-Key + If-Match on gen
   assert.equal(parsedBody.mode, 'storyboard_and_frames');
 });
 
+test('separates gateway basic auth from delegated bearer auth', async () => {
+  const calls = [];
+  const client = createMakucutClient({
+    baseUrl: 'https://studio.makucut.com',
+    token: 'mc_dlg_testToken123456',
+    basicAuth: 'test@example.com:private-stage-password',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return jsonResponse({ works: [], total: 0 });
+    },
+  });
+
+  await client.listWorks();
+  const headers = calls[0].init.headers;
+  assert.equal(
+    headers.get('authorization'),
+    `Basic ${Buffer.from('test@example.com:private-stage-password').toString('base64')}`,
+  );
+  assert.equal(headers.get('x-makucut-authorization'), 'Bearer mc_dlg_testToken123456');
+  assert.equal(headers.get('proxy-authorization'), null);
+});
+
 test('uploadShotMedia uploads multipart FormData from a real temp PNG file', async () => {
   const tempDir = await mkdtemp(join(tmpdir(), 'makucut-skill-test-'));
   const pngPath = join(tempDir, 'frame-01.png');

@@ -63,7 +63,7 @@ node "${SKILL_DIR}/scripts/makucut.mjs" connect --base-url "https://makucut.com"
 
 - The command prompts once for `mc_dlg_...`, validates it with `whoami`, and saves it to the private `~/.config/makucut/creator.env` file (`0600`). Run it again to replace an expired or revoked token. Do not ask the user to paste the delegation token into chat.
 - The CLI uses command-line flags first, then the saved connection, then legacy environment variables. Do not instruct non-technical creators to edit `.zshrc` or environment variables.
-- Optional `--basic-auth` is only for a gateway that is separately gated before Makucut authentication. It takes raw `username:password`. The CLI encodes it and sends it separately; the delegation token still uses Bearer authentication.
+- Optional `--basic-auth` is only for a gateway that is separately gated before Makucut authentication. It takes raw `username:password`. The CLI sends Basic authentication in `Authorization` and the delegation token in `X-Makucut-Authorization`; the gateway maps the token back to the application's `Authorization` header.
 
 > **Reading revisions:** use `--select work.revision` for raw `create-work`, `get-work`, and `patch-work` output. Use `--select revision` for unit writes, shot writes, media uploads, and script-to-subtitles. Read the full JSON when you need both IDs and revisions.
 

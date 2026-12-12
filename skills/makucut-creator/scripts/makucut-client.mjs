@@ -135,16 +135,22 @@ export function createMakucutClient(options = {}) {
     }
 
     const useAuth = reqOptions.auth !== false;
+    const encodedBasicAuth = basicAuth
+      ? Buffer.from(basicAuth, 'utf8').toString('base64')
+      : '';
+
     if (useAuth && token) {
-      // Never send duplicate Authorization headers; standard Makucut auth uses Bearer mc_dlg_*.
-      headers.set('Authorization', `Bearer ${token}`);
-      if (basicAuth && !headers.has('Proxy-Authorization')) {
-        const encoded = Buffer.from(basicAuth, 'utf8').toString('base64');
-        headers.set('Proxy-Authorization', `Basic ${encoded}`);
+      // The outer gateway reads Authorization, while the application reads the
+      // delegated Bearer token. With both configured, keep the two credential
+      // layers separate and let the gateway map the application token upstream.
+      if (basicAuth) {
+        headers.set('Authorization', `Basic ${encodedBasicAuth}`);
+        headers.set('X-Makucut-Authorization', `Bearer ${token}`);
+      } else {
+        headers.set('Authorization', `Bearer ${token}`);
       }
     } else if (basicAuth && !headers.has('Authorization')) {
-      const encoded = Buffer.from(basicAuth, 'utf8').toString('base64');
-      headers.set('Authorization', `Basic ${encoded}`);
+      headers.set('Authorization', `Basic ${encodedBasicAuth}`);
     }
 
     if (reqOptions.revision !== undefined && reqOptions.revision !== null) {
