@@ -55,16 +55,15 @@ export SKILL_DIR="<directory containing this SKILL.md>"
 node "${SKILL_DIR}/scripts/makucut.mjs" <command> [options]
 ```
 
-- **Environment setup** (creators do not need to clone the source repo; delegation tokens are issued in the Studio account drawer → Agent Delegation, or by a script with a primary account session via `POST /api/v1/creator/delegations`):
+- **Connection setup** (creators do not need to clone the source repo; delegation tokens are issued in the Studio account drawer → Agent Delegation, or by a script with a primary account session via `POST /api/v1/creator/delegations`):
 
 ```bash
-export MAKUCUT_BASE_URL="https://makucut.com"
-export MAKUCUT_TOKEN="mc_dlg_..."               # delegation token issued for this environment
-export MAKUCUT_BASIC_AUTH="user:pass"           # only for development sites behind outer Basic Auth
+node "${SKILL_DIR}/scripts/makucut.mjs" connect --base-url "https://makucut.com"
 ```
 
-- Use the `MAKUCUT_BASE_URL` and `MAKUCUT_TOKEN` of the target environment. Before switching environments, run `unset MAKUCUT_BASIC_AUTH` so development-site credentials are not sent to another host.
-- `MAKUCUT_BASIC_AUTH` takes the raw `username:password`. The CLI sends it in `Authorization` for the development gateway and sends a delegation token in `X-Makucut-Authorization`; the test gateway maps that token back to the application's `Authorization` header.
+- The command prompts once for `mc_dlg_...`, validates it with `whoami`, and saves it to the private `~/.config/makucut/creator.env` file (`0600`). Run it again to replace an expired or revoked token. Do not ask the user to paste the delegation token into chat.
+- The CLI uses command-line flags first, then the saved connection, then legacy environment variables. Do not instruct non-technical creators to edit `.zshrc` or environment variables.
+- Optional `--basic-auth` is only for a gateway that is separately gated before Makucut authentication. It takes raw `username:password`. The CLI sends Basic authentication in `Authorization` and the delegation token in `X-Makucut-Authorization`; the gateway maps the token back to the application's `Authorization` header.
 
 > **Reading revisions:** use `--select work.revision` for raw `create-work`, `get-work`, and `patch-work` output. Use `--select revision` for unit writes, shot writes, media uploads, and script-to-subtitles. Read the full JSON when you need both IDs and revisions.
 
@@ -214,7 +213,7 @@ These are high-level directions only. **Always use the live IDs and descriptions
 
 1. **Never blindly retry `pending_reconcile` jobs.** If an async generation job returns `status: "pending_reconcile"`, `wait-job` stops polling immediately and does not resubmit. **Do not** send the same generation request again. Report the `jobId` to the user and ask them to click "Check status" in Studio → Recent Jobs so credits are not charged twice.
 2. **Respect the `revision` / `If-Match` optimistic lock.** After changing the draft body, production units, or linked assets, use the returned `revision`. The CLI writes both the `If-Match: "<revision>"` header and the `revision` field. On `409 REVISION_CONFLICT`, call `get-work` to fetch the latest revision, merge, and retry.
-3. **Never leak credentials.** Read `MAKUCUT_TOKEN` only from the environment. Never print the plaintext token in chat, logs, JSON files, or commits.
+3. **Never leak credentials.** Read `MAKUCUT_TOKEN` only from the private saved connection, an explicitly supplied process environment fallback, or a token entered at the hidden `connect` prompt. Never print the plaintext token in chat, logs, JSON files, or commits.
 4. **Never upload provider keys.** User provider keys stay in local environment variables or keyrotator. Do not call any legacy credential endpoint, do not ask the user to paste a key into chat, and do not write a key into a Makucut work, asset, prompt, or log. Platform keys are Makucut's responsibility and are never exposed to the Skill.
 5. **Least privilege.** If the creator only needs Mode A (bring-your-own-generation upload), issue the delegation token with `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]` (see `references/work-format.md` section 9). Platform billing endpoints then return `403 DELEGATION_FORBIDDEN`, which physically prevents accidental charges. This `"byok"` value only disables platform billing; it does **not** authorize Makucut to store a provider key.
 6. **Do not over-promise.** Do not claim membership is on sale or includes specific limits. Membership does not include consumable credits; platform generation is billed against credit packs. If membership sales are enabled, describe it as a monthly auto-renewing subscription that can be canceled anytime, with access through the current billing period. Do not claim Makucut renders, hosts, or publishes the final video.
