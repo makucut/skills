@@ -90,9 +90,7 @@ npx skills add makucut/skills --list
 ## Creator 快速开始
 
 ```bash
-export MAKUCUT_BASE_URL="https://makucut.com"
-export MAKUCUT_TOKEN="mc_dlg_..."   # Studio → 账号与积分 → Agent 委托
-
+node "$SKILL_DIR/scripts/makucut.mjs" connect --base-url "https://makucut.com"
 node "$SKILL_DIR/scripts/makucut.mjs" manifest
 node "$SKILL_DIR/scripts/makucut.mjs" whoami
 ```
@@ -108,7 +106,7 @@ Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令
 1. 当前国际站为白名单内测。申请访问请发邮件到 `support@makucut.com`，说明用途、称呼和联系方式；也可以先访问 [makucut.com](https://makucut.com) 了解产品。
 2. 审核通过后，用 X 登录 [makucut.com/studio](https://makucut.com/studio/)。
 3. 打开「账号与积分」→「Agent 委托」，创建委托令牌，设置有效期、作品范围和可用模式。
-4. 只把令牌放进环境变量 `MAKUCUT_TOKEN`，不要发给别人、写进对话或提交到仓库。
+4. 在终端运行 `connect`，在隐藏输入处粘贴令牌。它会保存到 `~/.config/makucut/creator.env`（权限 0600）；不要发给别人、写进对话或提交到仓库。
 
 **Provider Key**：推荐流程不会把用户 provider Key 发给 Makucut。不要把 Key 上传、粘贴或发送给 Makucut 或本 Skill。BYOK 用户应把 Key 放在本机环境变量或 keyrotator Keychain，在本地生成，只上传中间资产。Studio 已移除 BYOK 录入入口；私有代码库中可能仍有旧版服务端托管接口，正在删除。产品尚未正式开放，不存在需要迁移的真实用户 Key 数据。
 
@@ -116,7 +114,7 @@ Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令
 
 ## 安全约定
 
-- 委托令牌只通过 `MAKUCUT_TOKEN` 环境变量读取，不要粘贴到对话、日志、提交或截图中。
+- 委托令牌只通过私有连接文件、显式传入的环境变量兼容通道或 `connect` 隐藏输入读取，不要粘贴到对话、日志、提交或截图中。
 - 不要上传 provider Key。BYOK 使用本机环境变量或 keyrotator，由 Local Worker / 本地 Agent 直接调用供应商。
 - 只需要直传和草稿编辑时，按最小权限签发委托令牌：`workOps: ["read", "write"]`、`capabilities: []`、`allowedModes: ["byok"]`。这里的 `byok` 只关闭平台扣费，不代表授权 Makucut 保存 provider Key。
 - 遇到 `pending_reconcile` 作业不要重试，把 `jobId` 交给用户在 Studio 中核对，避免重复扣费。

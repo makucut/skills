@@ -3,13 +3,19 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { createMakucutClient, DEFAULT_BASE_URL, MakucutApiError } from './makucut-client.mjs';
 import { WORKFLOW_COMMANDS } from './makucut-workflows.mjs';
+import { loadCreatorConfig, saveCreatorConfig } from './makucut-config.mjs';
 
 const USAGE = `Makucut Creator CLI (zero-dependency Node ESM)
 
+Connection:
+  connect --base-url <url>                             Save connection and prompt for a delegation token
+  connect --base-url <url> --token-stdin               Read the token from stdin (for scripted setup)
+  connect --base-url <url> --config <path>             Use a private config file outside the default path
+
 Environment:
-  MAKUCUT_BASE_URL    API base URL (default: ${DEFAULT_BASE_URL})
-  MAKUCUT_TOKEN       Delegation token (mc_dlg_...) — never printed
-  MAKUCUT_BASIC_AUTH  Optional Basic Auth credentials (user:pass) for staging gateways
+  MAKUCUT_BASE_URL    Legacy fallback; the saved connection takes precedence
+  MAKUCUT_TOKEN       Legacy fallback delegation token (mc_dlg_...) — never printed
+  MAKUCUT_BASIC_AUTH  Legacy fallback Basic Auth credentials (user:pass) for gated gateways
 
 Usage:
   node "\${SKILL_DIR}/scripts/makucut.mjs" <command> [options]
@@ -75,6 +81,7 @@ Platform generation & job commands:
   wait-job --job-id <id> [--interval-ms <ms>] [--timeout-ms <ms>]
 
 Payload & Output options:
+  --config <path>       Override the private connection file (default: ~/.config/makucut/creator.env)
   --json '<json>'       Inline JSON object payload
   --json-file <path>    Read JSON object payload from a file
   --quiet               Print compact summary (id / revision / status) instead of full work payload
@@ -247,6 +254,98 @@ function summarizeResult(result) {
   return r;
 }
 
+function normalizeBaseUrl(raw) {
+  try {
+    const parsed = new URL(String(raw || '').trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error('invalid protocol');
+    return parsed.origin;
+  } catch {
+    throw new Error('Pass a valid --base-url, for example --base-url https://makucut.com.');
+  }
+}
+
+async function readTokenFromStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8').trim();
+}
+
+async function promptHiddenToken() {
+  if (!process.stdin.isTTY) {
+    throw new Error('Run connect in an interactive terminal, or pass --token-stdin.');
+  }
+
+  return new Promise((resolve, reject) => {
+    let token = '';
+    let finished = false;
+    const onData = (chunk) => {
+      for (const char of String(chunk)) {
+        if (char === '\r' || char === '\n') {
+          finish();
+          return;
+        }
+        if (char === '\u0003') {
+          cleanup();
+          reject(new Error('Connection cancelled.'));
+          return;
+        }
+        if (char === '\u007f') {
+          token = token.slice(0, -1);
+          continue;
+        }
+        token += char;
+      }
+    };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      process.stdout.write('\n');
+      resolve(token.trim());
+    };
+    const cleanup = () => {
+      process.stdin.removeListener('data', onData);
+      if (process.stdin.isTTY) process.stdin.setRawMode(false);
+      process.stdin.pause();
+    };
+
+    process.stdout.write('Paste your Makucut delegation token (input is hidden): ');
+    process.stdin.resume();
+    process.stdin.setRawMode(true);
+    process.stdin.on('data', onData);
+  });
+}
+
+async function connectCommand(flags) {
+  const configured = await loadCreatorConfig({
+    ...(typeof flags.config === 'string' ? { configPath: flags.config } : {}),
+  });
+  const baseUrl = normalizeBaseUrl(
+    (typeof flags['base-url'] === 'string' && flags['base-url']) ||
+    configured.baseUrl ||
+    DEFAULT_BASE_URL,
+  );
+  const token = flags['token-stdin'] === true
+    ? await readTokenFromStdin()
+    : await promptHiddenToken();
+  if (!token.startsWith('mc_dlg_') || token.length <= 20) {
+    throw new Error('Paste a valid delegation token starting with mc_dlg_.');
+  }
+
+  const basicAuth = typeof flags['basic-auth'] === 'string'
+    ? flags['basic-auth'].trim()
+    : configured.basicAuth;
+  const client = createMakucutClient({ baseUrl, token, basicAuth });
+  await client.whoami();
+  const configPath = await saveCreatorConfig({
+    MAKUCUT_BASE_URL: baseUrl,
+    MAKUCUT_TOKEN: token,
+  }, {
+    ...(typeof flags.config === 'string' ? { configPath: flags.config } : {}),
+  });
+  return { ok: true, connected: true, baseUrl, configPath };
+}
+
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
 
@@ -261,16 +360,30 @@ async function main() {
     return;
   }
 
+  let result;
+
+  if (command === 'connect') {
+    result = await connectCommand(flags);
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+
+  const configured = await loadCreatorConfig({
+    ...(typeof flags.config === 'string' ? { configPath: flags.config } : {}),
+  });
   const client = createMakucutClient({
     baseUrl:
       (typeof flags['base-url'] === 'string' && flags['base-url']) ||
+      configured.baseUrl ||
       process.env.MAKUCUT_BASE_URL ||
       DEFAULT_BASE_URL,
-    token: process.env.MAKUCUT_TOKEN || '',
-    basicAuth: process.env.MAKUCUT_BASIC_AUTH || '',
+    token: configured.token || process.env.MAKUCUT_TOKEN || '',
+    basicAuth:
+      (typeof flags['basic-auth'] === 'string' && flags['basic-auth']) ||
+      configured.basicAuth ||
+      process.env.MAKUCUT_BASIC_AUTH ||
+      '',
   });
-
-  let result;
 
   if (WORKFLOW_COMMANDS.includes(command)) {
     const payload = await readJsonPayload(flags, command === 'generate-ideas');
