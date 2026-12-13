@@ -250,6 +250,26 @@ After a shot reference frame or video clip is uploaded, the server realigns that
 - Optional fields: `includeRawAudio` (boolean), `includeSubtitles` (boolean).
 - Returns an async `job` (`202`). After `wait-job` succeeds, download `video-pack.zip` from `GET /api/v1/works/:workId/export/video-pack/:jobId/download`.
 
+### Transfer an editable draft between sites
+
+Set the source and target origins and delegation credentials independently. Pass
+`--source-config` and `--target-config` for private connection files, or use
+`MAKUCUT_SOURCE_TOKEN` and `MAKUCUT_TARGET_TOKEN` with the corresponding base URLs.
+The source delegation needs read access to the source work. The target delegation
+needs permission to create a work and read it back for verification.
+
+```sh
+node "$SKILL_DIR/scripts/makucut.mjs" transfer-work --work-id "$SOURCE_WORK_ID" \
+  --source-base-url "$SOURCE_ORIGIN" --target-base-url "$TARGET_ORIGIN" --out ./work-bundle
+```
+
+The separate steps are `export-work --work-id <source id> --out <dir>`,
+`import-work --bundle <dir>`, and `verify-work --bundle <dir> --work-id <target id>`.
+An interrupted import can resume with the same bundle. The target skips media
+whose SHA-256 and size already match, then creates an editable draft when every
+file is present. The report includes the target work ID, remapped references, and
+any mismatched fields or files. Transfer uses zero generation credits.
+
 ### `submit-candidate` (`POST /api/v1/works/:workId/candidates`)
 
 - Optional field: `notes` (string; version or publish/wall recommendation).

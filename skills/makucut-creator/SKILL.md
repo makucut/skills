@@ -166,6 +166,14 @@ Run these only when the user explicitly asks.
 
 > **Publishing and share slots:** a work is unpublished until published. Publishing requires all shots complete, and each published draft occupies one share slot. Team collaboration and external read-only review links do not occupy share slots; wall works are exempt, must have no access code, and do not expire with share links. Non-members cannot share unfinished works.
 
+### Transfer an editable work
+
+Use `transfer-work` with separate source and target connections, or run
+`export-work`, `import-work`, and `verify-work` independently. Preserve the bundle
+when a transfer is interrupted so the target can reuse its work ID and existing
+files. See [Work Format](references/work-format.md) for the commands and credential
+options.
+
 ### Mode B: call Makucut's platform API (platform credits)
 
 > Platform generation uses Makucut-owned platform keys. The legacy `byok` billing mode that depends on server-stored credentials is being removed; do not select it or ask the user to configure a key on the server.

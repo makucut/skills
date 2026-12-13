@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { createMakucutClient, DEFAULT_BASE_URL, MakucutApiError } from './makucut-client.mjs';
+import { TRANSFER_COMMANDS, runTransfer } from './makucut-transfer.mjs';
 import { WORKFLOW_COMMANDS } from './makucut-workflows.mjs';
 import { successOutput, failureOutput } from './makucut-output.mjs';
 import { loadCreatorConfig, saveCreatorConfig } from './makucut-config.mjs';
@@ -56,6 +57,16 @@ Mode A — Direct Upload & Editing (0 Credits):
   export-video-pack --work-id <id> [--revision <n>] [--json '{}']
   submit-candidate --work-id <id> --revision <n> [--json '{}']
   update-sharing --work-id <id> [--visibility h5_only|public_materials|code_materials] [--allow-download] [--consent-confirmed] [--access-code <code>] [--json '{}']
+
+Draft transfer (0 credits):
+  export-work --work-id <id> --out <dir>
+  import-work --bundle <dir>
+  verify-work --bundle <dir> --work-id <target id>
+  transfer-work --work-id <source id> --out <dir>
+  --source-base-url <url> / --target-base-url <url>
+  --source-config <path> / --target-config <path>
+  MAKUCUT_SOURCE_TOKEN / MAKUCUT_TARGET_TOKEN  Delegation tokens for each site
+  MAKUCUT_SOURCE_BASIC_AUTH / MAKUCUT_TARGET_BASIC_AUTH  Optional outer gateway credentials
 
 Creation workflows:
   generate-outline --work-id <id> --json '{"instruction":"..."}'
@@ -395,7 +406,10 @@ async function main() {
       '',
   });
 
-  if (WORKFLOW_COMMANDS.includes(command)) {
+  if (TRANSFER_COMMANDS.includes(command)) {
+    result = await runTransfer(command, flags, requireFlag);
+    if (result.consistent === false) process.exitCode = 2;
+  } else if (WORKFLOW_COMMANDS.includes(command)) {
     const payload = await readJsonPayload(flags, command === 'generate-ideas');
     if (command === 'generate-music' && typeof flags.file === 'string') payload.filePath = flags.file;
     const inlineLocalResult = typeof flags['local-result-file'] === 'string'

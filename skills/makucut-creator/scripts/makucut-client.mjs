@@ -112,6 +112,8 @@ export function createMakucutClient(options = {}) {
    * @param {object} [reqOptions]
    * @param {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'} [reqOptions.method]
    * @param {unknown} [reqOptions.body]
+   * @param {Blob} [reqOptions.rawBody]
+   * @param {boolean} [reqOptions.rawResponse]
    * @param {FormData} [reqOptions.formData]
    * @param {number} [reqOptions.revision]
    * @param {boolean|string} [reqOptions.idempotencyKey]
@@ -167,7 +169,10 @@ export function createMakucutClient(options = {}) {
 
     /** @type {BodyInit | undefined} */
     let bodyInit;
-    if (reqOptions.formData) {
+    if (reqOptions.rawBody) {
+      headers.set('Content-Type', 'application/octet-stream');
+      bodyInit = reqOptions.rawBody;
+    } else if (reqOptions.formData) {
       bodyInit = reqOptions.formData;
     } else if (reqOptions.body !== undefined) {
       headers.set('Content-Type', 'application/json');
@@ -183,6 +188,8 @@ export function createMakucutClient(options = {}) {
       failure.name = 'MakucutTransportError';
       throw failure;
     }
+
+    if (res.ok && reqOptions.rawResponse) return res;
 
     if (res.status === 204) {
       return { ok: true };
@@ -290,6 +297,18 @@ export function createMakucutClient(options = {}) {
     getAgentState: (workId) => request(`/api/v1/works/${enc(workId)}/agent-state`),
     getPreviewManifest: (workId) => request(`/api/v1/works/${enc(workId)}/preview-manifest`),
     quote: (payload) => request('/api/v1/billing/quote', { method: 'POST', body: payload }),
+
+    // --- Editable draft transfer ---
+    getTransferManifest: (workId) => request(`/api/v1/works/${enc(workId)}/transfer-manifest`),
+    downloadTransferFile: (workId, fileId) => request(
+      `/api/v1/works/${enc(workId)}/transfer-media/${enc(fileId)}`, { rawResponse: true },
+    ),
+    beginTransfer: (bundle) => request('/api/v1/work-transfers', { method: 'POST', body: bundle }),
+    uploadTransferFile: (workId, fileId, rawBody) => request(
+      `/api/v1/work-transfers/${enc(workId)}/media/${enc(fileId)}/upload`, { method: 'PUT', rawBody },
+    ),
+    completeTransfer: (workId) => request(`/api/v1/work-transfers/${enc(workId)}/complete`, { method: 'POST' }),
+    verifyTransfer: (workId) => request(`/api/v1/work-transfers/${enc(workId)}/verify`),
 
     // --- ASR Quota & Payments ---
     getAsrQuota: () => request('/api/v1/billing/asr-quota'),
