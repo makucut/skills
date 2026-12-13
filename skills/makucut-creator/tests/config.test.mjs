@@ -41,6 +41,22 @@ test('updates connection values while preserving unrelated lines', () => {
   assert.doesNotMatch(updated, /old-token/);
 });
 
+test('clears saved Basic Auth when switching connection without explicit credentials', () => {
+  const updated = updateCreatorEnv([
+    '# private connection',
+    'MAKUCUT_BASE_URL="https://staging.example"',
+    'MAKUCUT_TOKEN="mc_dlg_old"',
+    'MAKUCUT_BASIC_AUTH="staging-user:staging-pass"',
+  ].join('\n'), {
+    MAKUCUT_BASE_URL: 'https://makucut.com',
+    MAKUCUT_TOKEN: 'mc_dlg_new',
+    MAKUCUT_BASIC_AUTH: '',
+  });
+
+  assert.match(updated, /MAKUCUT_BASE_URL="https:\/\/makucut\.com"/);
+  assert.match(updated, /MAKUCUT_BASIC_AUTH=""\n?/);
+});
+
 test('saved connection values take precedence over legacy environment variables', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'makucut-creator-config-'));
   const configPath = join(directory, 'creator.env');

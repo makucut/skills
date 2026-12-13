@@ -13,6 +13,7 @@ Connection:
   connect --base-url <url>                             Save connection and prompt for a delegation token
   connect --base-url <url> --token-stdin               Read the token from stdin (for scripted setup)
   connect --base-url <url> --config <path>             Use a private config file outside the default path
+  connection-status                                    Inspect saved connection health without printing secrets
 
 Environment:
   MAKUCUT_BASE_URL    Legacy fallback; the saved connection takes precedence
@@ -331,10 +332,98 @@ async function promptHiddenToken(output = process.stdout) {
   });
 }
 
+function safeTokenPrefix(token) {
+  if (!token) return null;
+  if (token.startsWith('mc_dlg_')) return 'mc_dlg_…';
+  if (token.startsWith('mc_wrk_')) return 'mc_wrk_…';
+  return 'token…';
+}
+
+function findTokenExpiry(response) {
+  if (!response || typeof response !== 'object') return null;
+  for (const candidate of [
+    response.expiry,
+    response.expiresAt,
+    response.delegation?.expiresAt,
+    response.user?.delegation?.expiresAt,
+  ]) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate;
+  }
+  return null;
+}
+
+async function connectionStatusCommand(options) {
+  const { configured, client } = options;
+  const tokenPresent = Boolean(configured.token);
+  const basicAuthConfigured = Boolean(configured.basicAuth);
+  const base = {
+    baseUrl: configured.baseUrl || DEFAULT_BASE_URL,
+    tokenPresent,
+    tokenKind: tokenPresent ? (configured.token.startsWith('mc_dlg_') ? 'delegation' : 'unknown') : null,
+    tokenSafePrefix: safeTokenPrefix(configured.token),
+    gatewayAuthConfigured: basicAuthConfigured,
+  };
+
+  if (!tokenPresent) {
+    return {
+      ...base,
+      status: 'invalid',
+      expiry: null,
+      recovery: 'Run connect to save a valid delegation token.',
+    };
+  }
+
+  try {
+    const response = await client.whoami();
+    if (response?.authenticated === true) {
+      return {
+        ...base,
+        status: 'active',
+        expiry: findTokenExpiry(response),
+        recovery: null,
+      };
+    }
+    return {
+      ...base,
+      status: 'invalid',
+      expiry: findTokenExpiry(response),
+      recovery: basicAuthConfigured
+        ? 'Clear or update Basic Auth, then reconnect or reissue the delegation token.'
+        : 'Reconnect or reissue the delegation token.',
+    };
+  } catch (error) {
+    if (error instanceof MakucutApiError) {
+      const code = String(error.code || '').toLowerCase();
+      const message = String(error.message || '').toLowerCase();
+      const text = `${code} ${message}`;
+      let status = 'invalid';
+      if (text.includes('expired') || text.includes('过期')) status = 'expired';
+      else if (text.includes('revoked') || text.includes('撤销') || text.includes('吊销')) status = 'revoked';
+      return {
+        ...base,
+        status,
+        expiry: findTokenExpiry(error.context),
+        recovery: basicAuthConfigured
+          ? 'Clear or update Basic Auth, then reconnect or reissue the delegation token.'
+          : (status === 'active'
+            ? null
+            : 'Reconnect or reissue the delegation token.'),
+      };
+    }
+    return {
+      ...base,
+      status: 'unknown',
+      expiry: null,
+      recovery: 'Check the saved base URL and network access, then retry connection-status.',
+    };
+  }
+}
+
 async function connectCommand(flags) {
   const configured = await loadCreatorConfig({
     ...(typeof flags.config === 'string' ? { configPath: flags.config } : {}),
   });
+  const previousBaseUrl = normalizeBaseUrl(configured.baseUrl || DEFAULT_BASE_URL);
   const baseUrl = normalizeBaseUrl(
     (typeof flags['base-url'] === 'string' && flags['base-url']) ||
     configured.baseUrl ||
@@ -349,12 +438,13 @@ async function connectCommand(flags) {
 
   const basicAuth = typeof flags['basic-auth'] === 'string'
     ? flags['basic-auth'].trim()
-    : configured.basicAuth;
+    : (baseUrl === previousBaseUrl ? configured.basicAuth : '');
   const client = createMakucutClient({ baseUrl, token, basicAuth });
   await client.whoami();
   const configPath = await saveCreatorConfig({
     MAKUCUT_BASE_URL: baseUrl,
     MAKUCUT_TOKEN: token,
+    MAKUCUT_BASIC_AUTH: basicAuth,
   }, {
     ...(typeof flags.config === 'string' ? { configPath: flags.config } : {}),
   });
@@ -434,6 +524,9 @@ async function main() {
   } else switch (command) {
     case 'manifest':
       result = await client.getManifest();
+      break;
+    case 'connection-status':
+      result = await connectionStatusCommand({ configured, client });
       break;
     case 'whoami':
       result = await client.whoami();

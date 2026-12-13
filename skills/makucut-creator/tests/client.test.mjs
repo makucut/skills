@@ -838,6 +838,13 @@ test('CLI JSON provides structured output for state, manifest, failures and job 
   assert.equal(state.json.ok, true);
   assert.equal(state.json.data, 'blocked');
   assert.equal(state.json.revision, 13);
+  const connectionStatus = await run('connection-status');
+  assert.equal(connectionStatus.json.ok, true);
+  assert.equal(connectionStatus.json.data.status, 'invalid');
+  assert.equal(connectionStatus.json.data.tokenPresent, true);
+  assert.equal(connectionStatus.json.data.tokenSafePrefix, 'mc_dlg_…');
+  assert.equal(connectionStatus.json.data.gatewayAuthConfigured, false);
+  assert.doesNotMatch(connectionStatus.json.data.recovery ?? '', /mc_dlg_for_cli_test_only/);
   assert.equal((await run('preview-manifest', '--work-id', workId)).json.data.playable, false);
   for (const [cmd, args, status, retryPolicy] of [
     ['whoami', [], 401, 'none'],
