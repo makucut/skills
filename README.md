@@ -45,12 +45,16 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 
 | Mode | Best for | Platform credits | Keys |
 | --- | --- | --- | --- |
-| Platform generation | Creators who do not want to wire up multiple model providers and prompts; Makucut runs writing, image, voice, music and subtitle generation (platform video generation is unavailable) with its own platform keys | Deducted per quote | Platform-owned; never exposed to users |
+| Platform generation | Available text, music and image models | Metered work requires quote approval | Platform-owned |
 | Local generation / BYOK | Creators who already have models, ComfyUI, local TTS, or an editing pipeline and want Makucut as a pre-render and review workspace | 0 platform credits for direct upload and draft preview; provider costs are yours | User-owned, stored only on the user's machine (environment variable or keyrotator Keychain) |
 
 Wall works are public-library entries, not password-protected links. Creators can withdraw them; a creator's wall section is hidden when they have no wall works.
 
-The [Local Worker guide](skills/makucut-local-worker/SKILL.md) describes local execution for supported intermediate jobs. Check account access and local configuration first. Stop on failure. Never switch to a paid platform run without approval.
+Neither Makucut nor its Local Worker generates video. You can upload existing clips and transcribe their audio. Video transcription uses the platform and consumes transcription quota. Ask for consent first.
+
+Active members with the relevant permissions can use advanced matching and the [Local Worker](skills/makucut-local-worker/SKILL.md) with their own keys without buying credits. Check both permissions separately. Providers may charge. After expiry, use basic or custom prompts in Studio manually or with an authorized agent. Stop advanced matching and automatic Worker key use.
+
+In Creator workflows, `auto` never switches to platform billing. If local execution fails or pauses, stop and inspect the original job. For metered work, confirm the quote with the user. Only after approval select `--execution-mode platform` and include `"confirmPlatform":true` in the JSON payload, including for platform video transcription. Stop at `needs_platform_confirmation` until approved.
 
 ## What this repository contains
 
@@ -118,9 +122,9 @@ Makucut does not expose a standalone public API key. Agents use a **delegation t
 
 - Read `MAKUCUT_TOKEN` only from the private saved connection, an explicitly supplied environment fallback, or the hidden `connect` prompt. Never print it in chat, logs, commits, or screenshots.
 - Never upload provider keys. Use local environment variables or keyrotator for BYOK, and let a Local Worker or local Agent call the provider directly.
-- For upload-only workflows, issue the narrowest token: `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]`. This marker only disables platform billing; it does not authorize Makucut to store a provider key.
+- Limit upload and editing to the required work and permissions. Worker execution requires a local-worker delegation. Legacy byok is a compatibility alias. Platform-only delegation cannot authorize local execution.
 - Never retry a `pending_reconcile` job. Give the `jobId` to the user and ask them to check its status in Studio so credits are not charged twice.
-- Use the `revision` / `If-Match` optimistic lock. On `409 REVISION_CONFLICT`, fetch the latest work, merge, and retry.
+- On `409 REVISION_CONFLICT`, keep the local result, fetch the current revision and merge before writing. Confirm conflicting changes with the user.
 - Treat the exported video pack as a handoff: Makucut does not render, host, or publish the final video.
 
 ## Repository maintenance

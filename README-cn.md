@@ -45,12 +45,16 @@
 
 | 模式 | 适合谁 | 平台积分 | Key 归属 |
 | --- | --- | --- | --- |
-| 平台生成 | 不想自己接模型和提示词，直接使用 Makucut 托管的写作、生图、配音、配乐与字幕能力（平台视频生成暂未开放） | 按报价扣积分 | 平台自有 Key，不对用户暴露 |
+| 平台生成 | 可用的文本、音乐和图片模型 | 计费操作须先确认报价 | 平台自有密钥 |
 | 本地生成 / BYOK | 已有模型、ComfyUI、本地 TTS 或剪辑流程，把 Makucut 当作成片前的创作与评审工作台 | 直传与草稿预览 0 平台积分；上游费用自理 | 用户自有 Key，只存在用户本机（环境变量或 keyrotator Keychain） |
 
 上墙作品进入公开作品库，不是带密码的链接；创作者可以主动撤掉，没有上墙作品时个人主页的上墙作品栏自动隐藏。
 
-[Local Worker 指南](skills/makucut-local-worker/SKILL.md) 介绍如何在本机执行受支持的中间态任务。先核实账号权限与本机配置。失败时停止，未经确认不得切换到付费平台生成。
+Makucut 平台和本机 Worker 均不开放视频生成。已有视频可上传并转写音频。视频转写走平台并消耗转写额度，须先征得用户同意。
+
+有效会员可按权限使用高级自动匹配和 [Local Worker](skills/makucut-local-worker/SKILL.md) 自带密钥执行，无需购买积分。两项权限分别核实，供应商可能收费。会员过期后可手动或授权 Agent 在 Studio 使用基础或自定义提示词，停用高级匹配及 Worker 自动用密钥。
+
+Creator 工作流的 `auto` 不会自动切换到平台扣费。本机失败或暂停时停止并核对原作业。计费操作先请用户确认报价。仅在获准后选择 `--execution-mode platform`，并在 JSON 中加入 `"confirmPlatform":true`，平台视频转写也需明确确认。遇到 `needs_platform_confirmation` 先停下等待确认。
 
 ## 这个仓库是什么
 
@@ -118,9 +122,9 @@ Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令
 
 - 委托令牌只通过私有连接文件、显式传入的环境变量兼容通道或 `connect` 隐藏输入读取，不要粘贴到对话、日志、提交或截图中。
 - 不要上传 provider Key。BYOK 使用本机环境变量或 keyrotator，由 Local Worker / 本地 Agent 直接调用供应商。
-- 只需要直传和草稿编辑时，按最小权限签发委托令牌：`workOps: ["read", "write"]`、`capabilities: []`、`allowedModes: ["byok"]`。这里的 `byok` 只关闭平台扣费，不代表授权 Makucut 保存 provider Key。
+- 直传和编辑只授予必要作品范围和权限。本机执行须有 local-worker 委托，旧版 byok 仅作兼容。只有平台授权时不能执行本机任务。
 - 遇到 `pending_reconcile` 作业不要重试，把 `jobId` 交给用户在 Studio 中核对，避免重复扣费。
-- 修改草稿时遵守 `revision` / `If-Match` 乐观锁；收到 `409 REVISION_CONFLICT` 先拉取最新版本。
+- 遇到 `409 REVISION_CONFLICT` 保留本机结果，拉取最新 revision 并合并，先与用户确认冲突再写入。
 - 把导出的视频制作包当作交接物：Makucut 不负责渲染、托管或发布最终成片。
 
 ## 仓库维护

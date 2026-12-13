@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: public Creator snapshot `99d5848`, Node.js 22+. Check the installed
+Baseline: Creator sync `1cc8d91`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -21,39 +21,42 @@ Use the following labels in both languages.
   shot isolation and downloaded pack integrity until separately observed.
   If help differs, stop that step, report the version and use only a documented
   alternative. Do not invent commands, flags, buttons or successful results.
-- **Unavailable** includes platform video generation and professional engine mode.
+- **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
 ## Maintainer baseline (2026-12-13)
 
-Public main `99d5848` and guidance revision `b4ba7ff` share Creator tree
-`39b0dfe5419cfdebfcde5cdc13c818376aba17b4` (10 files). The source tree checked
-on this date matched. The original sync commit does not identify the source
-revision. Record source and destination SHAs in the internal release record.
-Compare the Creator subtree at each pinned commit before changing the checker.
-A match establishes file parity only. If source evidence is missing, mark it
-unknown. Never infer the installed or hosted version from a repository SHA.
-
-The public snapshot predates the local README corrections. Its browser-free
-claim excludes initial delegation and reconciliation. Its planned Worker label
-does not describe the CLI eligibility check. Creator SKILL.md still lists
-platform video generation. Correct that claim upstream before the next sync.
-Use these bilingual review rules even when older text conflicts:
+Creator sync `1cc8d91` replaces tree `39b0dfe5419cfdebfcde5cdc13c818376aba17b4`
+(public snapshot `99d5848`) with `3127360eb8e44fa94975f1437063564cc56f1e0b`.
+All ten files match the reviewed source snapshot. Keep the source commit and
+destination commit paired in the internal release record. Compare both trees
+before updating the checker. A match proves file parity only. Check the actual
+installed version before relying on the new workflow confirmation behavior.
 
 | Review point | English | 中文 |
 | --- | --- | --- |
 | Access | First delegate in Studio. Connect privately, verify identity and ask before spending. | 首次在 Studio 签发委托，终端私下连接并核对身份，付费前须确认。 |
 | Active membership | Advanced matching and eligible Worker jobs with local keys require no credit purchase. Check actual access. Provider charges may apply. Membership includes no consumable credits. | 有效会员可用高级自动匹配及获准的 Worker 自带密钥任务，无需购买积分。核实权限，供应商可能收费，会员不含消耗积分。 |
-| Expired membership | Use basic or custom prompts on the page manually or with an authorized agent. No advanced matching or automatic Worker key use. Escalate in-flight expiry. | 过期后可手动或授权 Agent 操作页面，使用基础或自定义提示词。禁用高级匹配和 Worker 自动用密钥。在途过期待裁决。 |
-| Video | Platform video generation is closed. Clip upload, transcription and frame generation are separate operations. | 平台视频生成暂未开放。上传已有片段、转字幕与生成参考帧是独立操作。 |
-| Recovery | Stop after local failure. On 409 read and merge before writing. For pending_reconcile retain the job ID, stop and check Studio with the user. | 本机失败即停。409 先拉新合并。待对账时保留作业编号，停止重试，请用户回 Studio 核对。 |
+| Expired membership | Use basic or custom prompts on the page manually or with an authorized agent. No advanced matching or automatic Worker key use. Inspect in-flight work before continuing. | 过期后可手动或授权 Agent 操作页面，使用基础或自定义提示词。禁用高级匹配和 Worker 自动用密钥。先核实在途作业状态。 |
+| Video | Neither path generates video. Existing clips can be uploaded and their audio transcribed with explicit platform approval. | 平台及本机 Worker 均不生成视频。已有视频可上传，经用户明确同意后可走平台转写。 |
+| Recovery | Stop on failure or pause. On 409 preserve local results and merge. For pending_reconcile retain the job ID and check Studio with the user. | 失败或暂停即停。409 保留本机结果，拉新合并。待对账时保留作业编号，请用户回 Studio 核对。 |
 
-These are guidance rules. The CLI does not prove enforcement. In workflow
-mode selection, `auto` can select the platform when Worker eligibility is absent.
-For local-only generation require `--execution-mode local-worker` on supported
-workflows and no conflicting platform override. Check active membership,
-positive Worker concurrency and the site switch. Stop if any check fails.
+Check advanced matching and Worker access separately. Missing eligibility
+evidence cannot authorize either. For local generation check active non-free
+membership, positive concurrency, site enablement, Worker access and delegation.
 Advanced matching does not establish availability of `platform_engine`.
+
+For supported workflows, `auto` never selects platform billing. It can request
+manual text or stop. Require `--execution-mode local-worker` for Worker-only use.
+On `needs_local_text` use the authorized Worker. On `needs_manual_text` ask for
+user text. Keep the original revision when applying local results.
+
+For existing clip transcription, the video source example also requires
+`--execution-mode platform` and `"confirmPlatform":true` in the JSON payload
+after consent. Explain quota use. For metered operations obtain quote approval.
+Stop on `needs_platform_confirmation`. Do not assume lower-level commands
+implement the workflow gate. Inspect paused jobs and saved results before any
+further action. Unknown status never justifies a new submission.
 
 ## Guide one decision at a time
 
