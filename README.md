@@ -11,7 +11,7 @@
 Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to YouTube Shorts / TikTok happen **outside Makucut**. Makucut is not a final-video host, video CDN, or publishing platform. What it sells is the confirmation and adjustment work before rendering, so creators waste fewer render cycles.
 
 - **Studio** — a visual workspace for non-technical creators at [makucut.com/studio](https://makucut.com/studio/).
-- **Agent / API** — headless creation for technical users through `work.json`, a zero-dependency CLI, this Skill, and `/api/v1/*`, without opening a browser.
+- **Agent / API** — after Studio authorization, use the CLI and Agent API to edit drafts. Return to Studio for playback and unresolved charges. See the [guidance standard](AGENTS.md).
 - **Format** — watch-mode linear short videos: music videos, character narration, and hook videos.
 
 ## What Makucut is and is not
@@ -45,12 +45,12 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 
 | Mode | Best for | Platform credits | Keys |
 | --- | --- | --- | --- |
-| Platform generation | Creators who do not want to wire up multiple model providers and prompts; Makucut runs writing, image, voice, music, subtitle, and video generation with its own platform keys | Deducted per quote | Platform-owned; never exposed to users |
+| Platform generation | Creators who do not want to wire up multiple model providers and prompts; Makucut runs writing, image, voice, music and subtitle generation (platform video generation is unavailable) with its own platform keys | Deducted per quote | Platform-owned; never exposed to users |
 | Local generation / BYOK | Creators who already have models, ComfyUI, local TTS, or an editing pipeline and want Makucut as a pre-render and review workspace | 0 platform credits for direct upload and draft preview; provider costs are yours | User-owned, stored only on the user's machine (environment variable or keyrotator Keychain) |
 
 Wall works are public-library entries, not password-protected links. Creators can withdraw them; a creator's wall section is hidden when they have no wall works.
 
-A Local Worker (planned) will execute only intermediate-state jobs on the user's machine: ideas, outlines, units, assets, first/last frames, preview clips, voice, subtitles, and animatic. It will never do final render, platform publishing, or final-video hosting. Local Worker uses a scoped, revocable **Worker Token** — not a provider key.
+The [Local Worker guide](skills/makucut-local-worker/SKILL.md) describes local execution for supported intermediate jobs. Check account access and local configuration first. Stop on failure. Never switch to a paid platform run without approval.
 
 ## What this repository contains
 
@@ -89,6 +89,8 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 ## Creator quick start
 
+First complete steps 1–3 under “Access, keys, and costs” below. Enter the delegation token only at the hidden terminal prompt.
+
 ```bash
 node "$SKILL_DIR/scripts/makucut.mjs" connect --base-url "https://makucut.com"
 node "$SKILL_DIR/scripts/makucut.mjs" manifest
@@ -97,7 +99,7 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 `MAKUCUT_BASIC_AUTH` is only for development sites behind outer Basic Auth; use the raw `user:pass` format.
 
-> The Skill defaults to the public production site at `https://makucut.com`. Test-station URLs and access credentials are sent privately by the administrator and must be supplied explicitly through `MAKUCUT_BASE_URL`.
+> The example connects to production. For an approved test site, use its administrator-provided address with `connect --base-url` and a separate private `--config` file outside the repo. Use that same file for every test command. Saved connections take precedence over `MAKUCUT_BASE_URL`.
 
 ## Access, keys, and costs
 

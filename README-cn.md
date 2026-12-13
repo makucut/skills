@@ -11,7 +11,7 @@
 最终 1080P / 4K 渲染、调色、混音、压制与 YouTube Shorts / TikTok 发布都在 **Makucut 之外**完成。Makucut 不是最终成片托管平台、视频 CDN 或发布平台。它卖的是成片前的确认与调整，让创作者少返工、少浪费渲染费用。
 
 - **Studio**：面向零基础创作者的可视化工作站，入口 [makucut.com/studio](https://makucut.com/studio/)。
-- **Agent / API**：面向有技术背景的专业用户，通过 `work.json`、零依赖 CLI、本 Skill 与 `/api/v1/*` 无头创作，不需要打开网页。
+- **Agent / API**：首次在 Studio 授权后，可通过 CLI 和 Agent API 编辑草稿。播放预演、核对待确认费用时回到 Studio。详见 [Agent 指引规范](AGENTS.md)。
 - **作品形态**：当前只做 `WATCH` 线性短视频，包括音乐 MV、角色讲述与钩子短片。
 
 ## Makucut 做什么、不做什么
@@ -45,12 +45,12 @@
 
 | 模式 | 适合谁 | 平台积分 | Key 归属 |
 | --- | --- | --- | --- |
-| 平台生成 | 不想自己接模型和提示词，直接使用 Makucut 托管的写作、生图、配音、配乐、字幕与视频能力 | 按报价扣积分 | 平台自有 Key，不对用户暴露 |
+| 平台生成 | 不想自己接模型和提示词，直接使用 Makucut 托管的写作、生图、配音、配乐与字幕能力（平台视频生成暂未开放） | 按报价扣积分 | 平台自有 Key，不对用户暴露 |
 | 本地生成 / BYOK | 已有模型、ComfyUI、本地 TTS 或剪辑流程，把 Makucut 当作成片前的创作与评审工作台 | 直传与草稿预览 0 平台积分；上游费用自理 | 用户自有 Key，只存在用户本机（环境变量或 keyrotator Keychain） |
 
 上墙作品进入公开作品库，不是带密码的链接；创作者可以主动撤掉，没有上墙作品时个人主页的上墙作品栏自动隐藏。
 
-Local Worker（规划中）只会在用户机器上执行中间态任务：灵感、大纲、制作单元、素材、首尾帧、预览片段、配音、字幕与 animatic；不做最终渲染、平台发布或成片托管。Local Worker 使用独立的、可撤销的 **Worker Token**，而不是 provider Key。
+[Local Worker 指南](skills/makucut-local-worker/SKILL.md) 介绍如何在本机执行受支持的中间态任务。先核实账号权限与本机配置。失败时停止，未经确认不得切换到付费平台生成。
 
 ## 这个仓库是什么
 
@@ -89,6 +89,8 @@ npx skills add makucut/skills --list
 
 ## Creator 快速开始
 
+请先完成下方「访问权限、Key 与费用」第 1–3 步。仅在终端隐藏输入提示处填入委托令牌。
+
 ```bash
 node "$SKILL_DIR/scripts/makucut.mjs" connect --base-url "https://makucut.com"
 node "$SKILL_DIR/scripts/makucut.mjs" manifest
@@ -97,7 +99,7 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 `MAKUCUT_BASIC_AUTH` 仅用于启用了外层 Basic Auth 的开发站，格式为 `user:pass`。
 
-> Skill 默认使用公开生产站 `https://makucut.com`。测试站地址和访问凭据由管理员通过邮件私下发送，使用时显式设置 `MAKUCUT_BASE_URL` 为目标地址。
+> 示例连接生产站。使用获准的测试站时，以管理员私下提供的地址运行 `connect --base-url`，用 `--config` 指定仓库外独立的私有配置文件。后续测试命令均指定同一文件。已保存的连接优先于 `MAKUCUT_BASE_URL`。
 
 ## 访问权限、Key 与费用
 
