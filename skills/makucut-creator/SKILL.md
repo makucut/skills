@@ -59,7 +59,6 @@ node "${SKILL_DIR}/scripts/makucut.mjs" <command> [options]
 
 ```bash
 node "${SKILL_DIR}/scripts/makucut.mjs" connect --base-url "https://makucut.com"
-node "${SKILL_DIR}/scripts/makucut.mjs" connection-status
 ```
 
 - The command prompts once for `mc_dlg_...`, validates it with `whoami`, and saves it to the private `~/.config/makucut/creator.env` file (`0600`). Run it again to replace an expired or revoked token. Do not ask the user to paste the delegation token into chat.
