@@ -76,7 +76,7 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
     const [account] = await Promise.all([client.getMembership(), client.getManifest()]);
     const eligible = account?.membership?.isMember === true && account.membership.status === 'active'
       && Number(account.membership.entitlements?.workerConcurrency) > 0;
-    if (eligible && account.membership.plan !== 'free' && account.localWorkerAccess?.eligible !== false &&
+    if (eligible && ['creator', 'studio'].includes(account.membership.plan) && account.localWorkerAccess?.eligible === true &&
         account.features?.localWorkerEnabled === true) return { ...account, mode: 'local-worker' };
     if (mode === 'auto' && Object.hasOwn(LOCAL_TEXT_TASKS, command) &&
         !(command === 'generate-subtitles' && ['voice', 'video'].includes(input.payload.source))) {

@@ -729,7 +729,8 @@ test('auto routes member jobs and basic text locally, stops on reconciliation an
   await withWorkflowServer((req, payload) => {
     requests.push(req.url);
     if (req.url === '/api/v1/membership/me') return { body: {
-      membership: { isMember: status === 'active', status, entitlements: { workerConcurrency: 1 } },
+      localWorkerAccess: { eligible: status === 'active' },
+      membership: { plan: 'creator', isMember: status === 'active', status, entitlements: { workerConcurrency: 1 } },
       features: { localWorkerEnabled: true },
     } };
     if (req.url === '/api/v1/agent/manifest') return { body: { contractVersion: 1 } };
@@ -780,12 +781,44 @@ test('auto routes member jobs and basic text locally, stops on reconciliation an
   });
 });
 
+test('missing Worker access allows manual text only and video ASR requires explicit confirmation', async () => {
+  const posts = [];
+  await withWorkflowServer((req, payload) => {
+    if (req.url === '/api/v1/membership/me') return { body: {
+      membership: { plan: 'creator', isMember: true, status: 'active', entitlements: { workerConcurrency: 1 } },
+      features: { localWorkerEnabled: true },
+    } };
+    if (req.url === '/api/v1/agent/manifest') return { body: {} };
+    posts.push([req.url, payload]);
+    return { status: 202, body: { job: { id: 'job_video', status: 'queued' } } };
+  }, async ({ workflows }, baseUrl) => {
+    const input = { workId: 'wrk_test', revision: 2, poll: false };
+    assert.equal((await workflows['generate-ideas']({ payload: { prompt: 'rain' } })).status, 'needs_manual_text');
+    await assert.rejects(workflows['generate-music'](input), /active membership/);
+    await assert.rejects(workflows['build-assets']({ ...input, executionMode: 'local-worker' }), /active membership/);
+    const payload = { source: 'video', video: { unitId: 'uni_test', shotId: 'sht_test' } };
+    const asr = workflows['generate-subtitles'];
+    await assert.rejects(asr({ ...input, payload }), /active membership/);
+    const platform = { ...input, executionMode: 'platform', payload };
+    assert.equal((await asr(platform)).status, 'needs_platform_confirmation');
+    assert.equal(posts.length, 0);
+    await execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'), 'generate-subtitles', '--work-id', 'wrk_test',
+      '--revision', '2', '--execution-mode', 'platform', '--no-wait',
+      '--json', JSON.stringify({ ...payload, confirmPlatform: true }),
+    ], { env: { ...process.env, XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: baseUrl,
+      MAKUCUT_TOKEN: 'mc_dlg_test', MAKUCUT_BASIC_AUTH: '' } });
+    assert.deepEqual(posts, [[WORKFLOW_PATH + '/subtitles/generate', { ...payload, revision: 2, billingMode: 'platform' }]]);
+  });
+});
+
 test('local failures never submit, reserve or charge on the platform, and repeat requests retain their key', async () => {
   const calls = { platform: 0, reserve: 0, charge: 0 };
   const keys = new Map();
   await withWorkflowServer((req) => {
     if (req.url === '/api/v1/membership/me') return { body: {
       membership: { userId: 'member', plan: 'creator', isMember: true, status: 'active', entitlements: { workerConcurrency: 1 } },
+      localWorkerAccess: { eligible: true },
       features: { localWorkerEnabled: true, localWorkerMusicEnabled: true },
     } };
     if (req.url === '/api/v1/agent/manifest') return { body: {} };
