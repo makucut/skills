@@ -50,11 +50,11 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 
 Wall works are public-library entries, not password-protected links. Creators can withdraw them; a creator's wall section is hidden when they have no wall works.
 
-Neither Makucut nor its Local Worker generates video. You can upload existing clips and transcribe their audio. Video transcription uses the platform and consumes transcription quota. Ask for consent first.
+Video generation is unavailable on both the platform and Local Worker. You can upload existing clips. Platform transcription of voice or video uses transcription quota and zero platform credits. Explain the quota use and ask for approval before submitting.
 
-Active members with the relevant permissions can use advanced matching and the [Local Worker](skills/makucut-local-worker/SKILL.md) with their own keys without buying credits. Check both permissions separately. Providers may charge. After expiry, use basic or custom prompts in Studio manually or with an authorized agent. Stop advanced matching and automatic Worker key use.
+Active members with the relevant permissions can use advanced matching and the [Local Worker](skills/makucut-local-worker/SKILL.md) with their own keys without buying credits. Check both permissions separately. Providers may charge. After expiry, use basic or custom prompts in Studio manually or with an authorized agent. Stop advanced matching and automatic Worker key use. New Worker jobs require an active Creator or Studio plan, positive Worker concurrency, site enablement and explicit Worker access. If access is missing or denied, offer manual text or an existing file.
 
-In Creator workflows, `auto` never switches to platform billing. If local execution fails or pauses, stop and inspect the original job. For metered work, confirm the quote with the user. Only after approval select `--execution-mode platform` and include `"confirmPlatform":true` in the JSON payload, including for platform video transcription. Stop at `needs_platform_confirmation` until approved.
+In Creator workflows, `auto` never switches to platform billing. If local execution fails or pauses, stop and inspect the original job. For metered work, confirm the quote with the user. Only after approval select `--execution-mode platform` and include `"confirmPlatform":true` in the JSON payload, including for platform voice or video transcription. Stop at `needs_platform_confirmation` until approved.
 
 ## What this repository contains
 

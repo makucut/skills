@@ -50,11 +50,11 @@
 
 上墙作品进入公开作品库，不是带密码的链接；创作者可以主动撤掉，没有上墙作品时个人主页的上墙作品栏自动隐藏。
 
-Makucut 平台和本机 Worker 均不开放视频生成。已有视频可上传并转写音频。视频转写走平台并消耗转写额度，须先征得用户同意。
+平台和本机 Worker 均不开放视频生成。可以上传已有片段。平台转写语音或视频会消耗转写额度，平台积分消耗为零。提交前须说明额度消耗并征得用户同意。
 
-有效会员可按权限使用高级自动匹配和 [Local Worker](skills/makucut-local-worker/SKILL.md) 自带密钥执行，无需购买积分。两项权限分别核实，供应商可能收费。会员过期后可手动或授权 Agent 在 Studio 使用基础或自定义提示词，停用高级匹配及 Worker 自动用密钥。
+有效会员可按权限使用高级自动匹配和 [Local Worker](skills/makucut-local-worker/SKILL.md) 自带密钥执行，无需购买积分。两项权限分别核实，供应商可能收费。会员过期后可手动或授权 Agent 在 Studio 使用基础或自定义提示词，停用高级匹配及 Worker 自动用密钥。新建本机任务须有有效的 Creator 或 Studio 会员、正数 Worker 并发额度、站点启用及明确的 Worker 权限。权限缺失或被拒绝时，改由用户输入文本或上传已有文件。
 
-Creator 工作流的 `auto` 不会自动切换到平台扣费。本机失败或暂停时停止并核对原作业。计费操作先请用户确认报价。仅在获准后选择 `--execution-mode platform`，并在 JSON 中加入 `"confirmPlatform":true`，平台视频转写也需明确确认。遇到 `needs_platform_confirmation` 先停下等待确认。
+Creator 工作流的 `auto` 不会自动切换到平台扣费。本机失败或暂停时停止并核对原作业。计费操作先请用户确认报价。仅在获准后选择 `--execution-mode platform`，并在 JSON 中加入 `"confirmPlatform":true`，平台语音或视频转写也需明确确认。遇到 `needs_platform_confirmation` 先停下等待确认。
 
 ## 这个仓库是什么
 

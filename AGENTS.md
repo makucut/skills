@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `1cc8d91`, Node.js 22+. Check the installed
+Baseline: Creator sync `810b897`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -24,10 +24,10 @@ Use the following labels in both languages.
 - **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
-## Maintainer baseline (2026-12-13)
+## Maintainer baseline (2026-12-14)
 
-Creator sync `1cc8d91` replaces tree `39b0dfe5419cfdebfcde5cdc13c818376aba17b4`
-(public snapshot `99d5848`) with `3127360eb8e44fa94975f1437063564cc56f1e0b`.
+Creator sync `810b897` replaces tree `39b0dfe5419cfdebfcde5cdc13c818376aba17b4`
+(public snapshot `99d5848`) with `a6f96a013649366804fbf103bd355435ce182b57`.
 All ten files match the reviewed source snapshot. Keep the source commit and
 destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check the actual
@@ -43,7 +43,9 @@ installed version before relying on the new workflow confirmation behavior.
 
 Check advanced matching and Worker access separately. Missing eligibility
 evidence cannot authorize either. For local generation check active non-free
-membership, positive concurrency, site enablement, Worker access and delegation.
+membership (Creator or Studio), positive concurrency, site enablement,
+explicit `localWorkerAccess.eligible=true` and a valid delegation. If access is
+missing or denied, offer manual text or an existing file. Do not start a model.
 Advanced matching does not establish availability of `platform_engine`.
 
 For supported workflows, `auto` never selects platform billing. It can request
@@ -53,7 +55,9 @@ user text. Keep the original revision when applying local results.
 
 For existing clip transcription, the video source example also requires
 `--execution-mode platform` and `"confirmPlatform":true` in the JSON payload
-after consent. Explain quota use. For metered operations obtain quote approval.
+after consent. Platform transcription consumes quota but zero platform credits.
+Do not look up remaining quota during normal creation. Use the revision returned
+by upload and read back the selected shot. For metered work obtain quote approval.
 Stop on `needs_platform_confirmation`. Do not assume lower-level commands
 implement the workflow gate. Inspect paused jobs and saved results before any
 further action. Unknown status never justifies a new submission.
