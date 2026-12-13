@@ -217,3 +217,11 @@ These are high-level directions only. **Always use the live IDs and descriptions
 4. **Never upload provider keys.** User provider keys stay in local environment variables or keyrotator. Do not call any legacy credential endpoint, do not ask the user to paste a key into chat, and do not write a key into a Makucut work, asset, prompt, or log. Platform keys are Makucut's responsibility and are never exposed to the Skill.
 5. **Least privilege.** If the creator only needs Mode A (bring-your-own-generation upload), issue the delegation token with `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]` (see `references/work-format.md` section 9). Platform billing endpoints then return `403 DELEGATION_FORBIDDEN`, which physically prevents accidental charges. This `"byok"` value only disables platform billing; it does **not** authorize Makucut to store a provider key.
 6. **Do not over-promise.** Do not claim membership is on sale or includes specific limits. Membership does not include consumable credits; platform generation is billed against credit packs. If membership sales are enabled, describe it as a monthly auto-renewing subscription that can be canceled anytime, with access through the current billing period. Do not claim Makucut renders, hosts, or publishes the final video.
+
+### Confirm that an edit saved
+
+For automation, add `--output json` to the CLI command, read `operation` for
+revision and entity IDs, and check `error.retryPolicy` before retrying. The
+`state --work-id <id>` and `preview-manifest --work-id <id>` commands expose
+playback readiness and the draft's media bindings. If the job needs
+reconciliation, report its ID and wait for manual review.

@@ -329,3 +329,19 @@ To allow only Mode A (read/write + 0-credit uploads, with platform billing physi
 - With `capabilities: []` and no `"platform"` mode, every platform billing endpoint returns `403 DELEGATION_FORBIDDEN`, which physically prevents accidental charges.
 - `allowedModes: ["byok"]` is a **legacy billing marker**. It only disables platform credit charges; it does not authorize Makucut to store the user's provider key. The key stays local, and uploads still use this delegation token or (after the protocol ships) a scoped Worker Token.
 - When the Worker Token protocol is available, prefer it for a Local Worker: bind it to the account and `workIds`, grant only `jobs:claim`, `jobs:heartbeat`, `assets:upload`, and `preview:write` (plus `candidates:submit` only with explicit user consent). It cannot manage keys, wallets, payments, delegations, final render, or publishing.
+
+### Agent operation and playback feedback
+
+Use `--output json` to read a single stdout object. Write responses include an
+`operation` receipt with the before and after revisions, touched work paths,
+entity IDs, validation findings, and the next pipeline action. Inspect
+`error.code`, `error.fieldPath`, and `error.retryPolicy` on failure. A revision
+conflict requires reading and merging the latest draft. A pending reconciliation
+requires manual review of the existing job.
+
+Run `state --work-id <id> --output json` for the current revision, playback
+readiness, blockers, warnings, and next action. Run
+`preview-manifest --work-id <id> --output json` for ordered shot timing and
+readable media bindings. The manifest's relative media paths use normal work
+access. Blockers can be resolved by uploading the missing media or saving timing
+and subtitle edits, then reading state again.

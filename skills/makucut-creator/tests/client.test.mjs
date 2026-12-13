@@ -792,3 +792,70 @@ test('rejects embedded media and unavailable creative-engine mode, and redacts A
     return true;
   });
 });
+
+test('CLI JSON provides structured output for state, manifest, failures and job outcomes', async (t) => {
+  const token = 'mc_dlg_for_cli_test_only';
+  const workId = 'wrk_cli00000001';
+  const jobId = 'job_cli00000001';
+  const server = createServer((req, res) => {
+    let body;
+    let status = 200;
+    if (req.url.endsWith('/agent-state')) {
+      body = { workId, revision: 13, readiness: 'blocked' };
+    } else if (req.url.endsWith('/preview-manifest')) {
+      body = { workId, revision: 13, playable: false };
+    } else if (req.url.endsWith('/jobs/' + jobId)) {
+      body = { job: { id: jobId, workId, status: 'pending_reconcile', sourceRevision: 13 } };
+    } else {
+      const code = req.url.endsWith('/me') ? 'UNAUTHORIZED' : req.url.endsWith('/billing/quote') ? 'RATE_LIMITED' : 'REVISION_CONFLICT';
+      status = { UNAUTHORIZED: 401, RATE_LIMITED: 429, REVISION_CONFLICT: 409 }[code];
+      body = {
+        error: { code, message: `Server error ${token} https://example.invalid/signed?key=secret`,
+          currentRevision: 13, retryAfterSec: 2 },
+        operation: { ok: false, fieldPath: 'outline.fountain' },
+      };
+    }
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const close = () => new Promise((resolve) => server.close(resolve));
+  t.after(() => { if (server.listening) return close(); });
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  const dir = await mkdtemp(join(tmpdir(), 'makucut-output-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const run = async (...args) => {
+    const result = await execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'), ...args, '--config', join(dir, 'connection.env'), '--output', 'json',
+      '--base-url', baseUrl,
+    ], { env: { ...process.env, MAKUCUT_TOKEN: token, MAKUCUT_BASIC_AUTH: '' } }).catch((error) => error);
+    assert.doesNotMatch(result.stdout, /mc_dlg_for_cli_test_only|example.invalid|signed\?key/);
+    assert.equal(result.stderr, '');
+    return { json: JSON.parse(result.stdout), status: result.code ?? 0 };
+  };
+  const state = await run('state', '--work-id', workId, '--select', 'readiness');
+  assert.equal(state.json.ok, true);
+  assert.equal(state.json.data, 'blocked');
+  assert.equal(state.json.revision, 13);
+  assert.equal((await run('preview-manifest', '--work-id', workId)).json.data.playable, false);
+  for (const [cmd, args, status, retryPolicy] of [
+    ['whoami', [], 401, 'none'],
+    ['quote', ['--json', '{}'], 429, 'idempotent_retry'],
+    ['patch-work', ['--work-id', workId, '--revision', '1', '--json', '{}'], 409, 'read_merge_retry'],
+  ]) {
+    const failed = await run(cmd, ...args);
+    assert.equal(failed.json.ok, false);
+    assert.equal(failed.json.error.httpStatus, status);
+    assert.equal(failed.json.error.retryPolicy, retryPolicy);
+    assert.equal(failed.json.error.fieldPath, 'outline.fountain');
+    assert.equal(failed.status, 1);
+  }
+  const pending = await run('wait-job', '--job-id', jobId);
+  assert.equal(pending.json.needsReconcile, true);
+  assert.equal(pending.json.error.retryPolicy, 'manual_reconcile');
+  assert.equal(pending.status, 2);
+  await close();
+  const network = await run('state', '--work-id', workId);
+  assert.equal(network.json.error.code, 'NETWORK_ERROR');
+});

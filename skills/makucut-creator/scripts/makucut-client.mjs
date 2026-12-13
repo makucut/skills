@@ -179,7 +179,9 @@ export function createMakucutClient(options = {}) {
     try {
       res = await fetchFn(url, { method, headers, body: bodyInit, redirect: 'error' });
     } catch (error) {
-      throw new Error(redact(error instanceof Error ? error.message : 'Makucut network request failed.'));
+      const failure = new Error(redact(error instanceof Error ? error.message : 'Makucut network request failed.'));
+      failure.name = 'MakucutTransportError';
+      throw failure;
     }
 
     if (res.status === 204) {
@@ -201,7 +203,9 @@ export function createMakucutClient(options = {}) {
         parsed && typeof parsed === 'object' && 'error' in parsed && parsed.error
           ? parsed.error
           : { code: 'HTTP_ERROR', message: text || `Request failed with status ${res.status}` };
-      throw new MakucutApiError(res.status, redact(errBody));
+      const failure = new MakucutApiError(res.status, redact(errBody));
+      failure.operation = redact(parsed?.operation);
+      throw failure;
     }
 
     return parsed;
@@ -283,6 +287,8 @@ export function createMakucutClient(options = {}) {
     getPresets: () => request('/api/v1/presets'),
     listWorks: () => request('/api/v1/works'),
     getWork: (workId) => request(`/api/v1/works/${enc(workId)}`),
+    getAgentState: (workId) => request(`/api/v1/works/${enc(workId)}/agent-state`),
+    getPreviewManifest: (workId) => request(`/api/v1/works/${enc(workId)}/preview-manifest`),
     quote: (payload) => request('/api/v1/billing/quote', { method: 'POST', body: payload }),
 
     // --- ASR Quota & Payments ---

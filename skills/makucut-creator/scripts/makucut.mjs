@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { createMakucutClient, DEFAULT_BASE_URL, MakucutApiError } from './makucut-client.mjs';
 import { WORKFLOW_COMMANDS } from './makucut-workflows.mjs';
+import { successOutput, failureOutput } from './makucut-output.mjs';
 import { loadCreatorConfig, saveCreatorConfig } from './makucut-config.mjs';
 
 const USAGE = `Makucut Creator CLI (zero-dependency Node ESM)
@@ -26,6 +27,8 @@ Discovery & Account:
   presets                                              GET /api/v1/presets
   list-works                                           GET /api/v1/works
   get-work --work-id <id>                              GET /api/v1/works/:workId
+  state --work-id <id>                                 Inspect playback blockers and next action
+  preview-manifest --work-id <id>                      Read the authorized preview manifest
   quote --json '{...}'                                 POST /api/v1/billing/quote
   asr-quota                                            GET /api/v1/billing/asr-quota
   payments-catalog                                     GET /api/v1/payments/catalog
@@ -84,6 +87,7 @@ Payload & Output options:
   --config <path>       Override the private connection file (default: ~/.config/makucut/creator.env)
   --json '<json>'       Inline JSON object payload
   --json-file <path>    Read JSON object payload from a file
+  --output json         Print a single machine-readable success or failure envelope
   --quiet               Print compact summary (id / revision / status) instead of full work payload
   --select <dot.path>   Extract a single nested field (e.g. --select work.revision)
 `;
@@ -270,7 +274,7 @@ async function readTokenFromStdin() {
   return Buffer.concat(chunks).toString('utf8').trim();
 }
 
-async function promptHiddenToken() {
+async function promptHiddenToken(output = process.stdout) {
   if (!process.stdin.isTTY) {
     throw new Error('Run connect in an interactive terminal, or pass --token-stdin.');
   }
@@ -300,7 +304,7 @@ async function promptHiddenToken() {
       if (finished) return;
       finished = true;
       cleanup();
-      process.stdout.write('\n');
+      output.write('\n');
       resolve(token.trim());
     };
     const cleanup = () => {
@@ -309,7 +313,7 @@ async function promptHiddenToken() {
       process.stdin.pause();
     };
 
-    process.stdout.write('Paste your Makucut delegation token (input is hidden): ');
+    output.write('Paste your Makucut delegation token (input is hidden): ');
     process.stdin.resume();
     process.stdin.setRawMode(true);
     process.stdin.on('data', onData);
@@ -327,7 +331,7 @@ async function connectCommand(flags) {
   );
   const token = flags['token-stdin'] === true
     ? await readTokenFromStdin()
-    : await promptHiddenToken();
+    : await promptHiddenToken(flags.output === 'json' ? process.stderr : process.stdout);
   if (!token.startsWith('mc_dlg_') || token.length <= 20) {
     throw new Error('Paste a valid delegation token starting with mc_dlg_.');
   }
@@ -346,25 +350,31 @@ async function connectCommand(flags) {
   return { ok: true, connected: true, baseUrl, configPath };
 }
 
+const [command, ...rest] = process.argv.slice(2);
+const { flags, positionals } = parseArgs(rest);
+const machineOutput = flags.output === 'json';
+const writeJson = (value) => process.stdout.write(JSON.stringify(value) + '\n');
+
 async function main() {
-  const [command, ...rest] = process.argv.slice(2);
 
   if (!command || command === '--help' || command === '-h' || command === 'help') {
     process.stdout.write(USAGE);
     return;
   }
 
-  const { flags, positionals } = parseArgs(rest);
   if (flags.help) {
-    process.stdout.write(USAGE);
+    if (machineOutput) writeJson({ ok: true, command: 'help', data: USAGE });
+    else process.stdout.write(USAGE);
     return;
   }
+  if (flags.output !== undefined && !machineOutput) throw new Error('Use --output json.');
 
   let result;
 
   if (command === 'connect') {
     result = await connectCommand(flags);
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (machineOutput) writeJson(successOutput(command, result, result, flags));
+    else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }
 
@@ -425,6 +435,12 @@ async function main() {
       result = await client.getWork(workId);
       break;
     }
+    case 'state':
+      result = await client.getAgentState(requireFlag(flags, 'work-id', positionals[0]));
+      break;
+    case 'preview-manifest':
+      result = await client.getPreviewManifest(requireFlag(flags, 'work-id', positionals[0]));
+      break;
     case 'quote': {
       const payload = await readJsonPayload(flags, true);
       result = await client.quote(payload);
@@ -695,6 +711,16 @@ async function main() {
       throw new Error(`Unknown command: ${command}. Run with --help to see available commands.`);
   }
 
+  if (machineOutput) {
+    const data = typeof flags.select === 'string' && flags.select.trim()
+      ? selectPath(result, flags.select.trim()) ?? null
+      : flags.quiet ? summarizeResult(result) : result;
+    const output = successOutput(command, result, data, flags);
+    writeJson(output);
+    if (!output.ok) process.exitCode = 2;
+    return;
+  }
+
   if (typeof flags.select === 'string' && flags.select.trim()) {
     const selected = selectPath(result, flags.select.trim());
     if (selected === undefined) {
@@ -716,6 +742,11 @@ async function main() {
 }
 
 main().catch((err) => {
+  if (machineOutput) {
+    writeJson(failureOutput(command, err));
+    process.exitCode = 1;
+    return;
+  }
   if (err instanceof MakucutApiError) {
     process.stderr.write(
       `[MakucutApiError ${err.status} ${err.code}] ${err.message}${
