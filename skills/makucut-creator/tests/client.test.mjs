@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import { promisify } from 'node:util';
 import { createMakucutClient, inferDefaultAssetRole, MakucutApiError } from '../scripts/makucut-client.mjs';
 
+// Never let a developer's saved site or token override the loopback fixtures.
+const configHome = await mkdtemp(join(tmpdir(), 'makucut-isolated-cli-'));
+after(() => rm(configHome, { recursive: true, force: true }));
 const execFileAsync = promisify(execFile);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -40,7 +43,7 @@ test('CLI deletes and reorders units and shots with the supplied revision', asyn
     join(SKILL_ROOT, 'scripts/makucut.mjs'), ...args, '--work-id', 'wrk_test',
   ], {
     env: {
-      ...process.env, MAKUCUT_BASE_URL: 'http://127.0.0.1:' + server.address().port,
+      ...process.env, XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: 'http://127.0.0.1:' + server.address().port,
       MAKUCUT_TOKEN: 'mc_dlg_test', MAKUCUT_BASIC_AUTH: '',
     },
   });
@@ -606,7 +609,7 @@ test('CLI asr-quota, payments-catalog and create-checkout hit the expected endpo
   const port = typeof address === 'object' && address ? address.port : 0;
   const cliPath = join(SKILL_ROOT, 'scripts', 'makucut.mjs');
   const env = {
-    ...process.env,
+    ...process.env, XDG_CONFIG_HOME: configHome,
     MAKUCUT_BASE_URL: `http://127.0.0.1:${port}`,
     MAKUCUT_TOKEN: 'mc_dlg_cliHarness01',
   };
@@ -701,7 +704,7 @@ test('all eight workflows use their platform or delivery endpoints', async () =>
     if (posts.length <= 2) return { body: { billing: { chargedCredits: 1 } } };
     return { status: 202, body: { job: { id: `job_${posts.length}`, status: 'queued', billing: { reservedCredits: 4 } } } };
   }, async (client, baseUrl) => {
-    const input = { workId: 'wrk_test', executionMode: 'platform' };
+    const input = { workId: 'wrk_test', executionMode: 'platform', confirmPlatform: true };
     const workflows = client.workflows;
     assert.equal((await workflows['generate-ideas']({ ...input, payload: { prompt: 'pitch', genre: 'other' } })).platformCreditsEstimated, 1);
     await workflows['generate-outline']({ ...input, payload: { instruction: 'refine' } });
@@ -754,16 +757,60 @@ test('auto routes member jobs and basic text locally, stops on reconciliation an
     assert.equal(prompt.status, 'needs_local_text');
     assert.match(prompt.basicPrompt, /Original hook/);
     assert.equal(prompt.platformCreditsEstimated, 0);
-    const edited = await workflows['generate-outline']({ ...input, localResult: { outline: { hook: 'New hook' } } });
+    assert.equal(prompt.revision, 2);
+    const edited = await workflows['generate-outline']({ ...input, revision: prompt.revision, localResult: { outline: { hook: 'New hook' } } });
     assert.equal(edited.revision, 3);
     const frames = await workflows['render-shot-frames'](input);
     assert.equal(frames.jobs[0].needsReconcile, true);
     assert.equal(requests.filter((path) => path === `${WORKFLOW_PATH}/local-worker-jobs`).length, 1);
     status = 'expired';
     await assert.rejects(workflows['generate-outline']({ ...input, executionMode: 'local-worker' }), /active membership/);
-    const ideas = await workflows['generate-ideas']({ payload: { prompt: 'pitch', genre: 'other' } });
-    assert.equal(ideas.executionMode, 'platform');
-    assert.equal(ideas.platformCreditsEstimated, 1);
+    const manual = await workflows['generate-ideas']({ payload: { prompt: 'pitch' } });
+    assert.equal(manual.status, 'needs_manual_text');
+    assert.equal(manual.platformCreditsEstimated, 0);
+    for (const command of ['generate-music', 'build-assets']) {
+      await assert.rejects(workflows[command](input), /active membership/);
+    }
+    const confirm = await workflows['generate-ideas']({ executionMode: 'platform', payload: { prompt: 'pitch' } });
+    assert.equal(confirm.status, 'needs_platform_confirmation');
+    assert.equal(requests.filter(path => path.includes('/billing/') || path.endsWith('/generate')).length, 0);
+    await assert.rejects(workflows['generate-outline']({ ...input, revision: 1, localResult: { outline: { hook: 'stale' } } }), /REVISION_CONFLICT/);
+    const returned = await workflows['generate-outline']({ ...input, revision: 2, localResult: { outline: { hook: 'New hook' } } });
+    assert.equal(returned.platformCreditsEstimated, 0);
+  });
+});
+
+test('local failures never submit, reserve or charge on the platform, and repeat requests retain their key', async () => {
+  const calls = { platform: 0, reserve: 0, charge: 0 };
+  const keys = new Map();
+  await withWorkflowServer((req) => {
+    if (req.url === '/api/v1/membership/me') return { body: {
+      membership: { userId: 'member', plan: 'creator', isMember: true, status: 'active', entitlements: { workerConcurrency: 1 } },
+      features: { localWorkerEnabled: true, localWorkerMusicEnabled: true },
+    } };
+    if (req.url === '/api/v1/agent/manifest') return { body: {} };
+    if (req.url === WORKFLOW_PATH) return { body: { work: WORKFLOW_WORK } };
+    if (req.url === WORKFLOW_PATH + '/local-worker-jobs') {
+      const key = req.headers['idempotency-key'];
+      keys.set(key, (keys.get(key) ?? 0) + 1);
+      return { status: 409, body: { error: { code: 'REVISION_CONFLICT', message: 'Keep the result' } } };
+    }
+    if (req.url.includes('reserve')) calls.reserve++;
+    else if (req.url.includes('charge')) calls.charge++;
+    else calls.platform++;
+    return { status: 500, body: {} };
+  }, async ({ workflows }) => {
+    for (const command of ['build-assets', 'generate-music']) {
+      for (let i = 0; i < 2; i++) await assert.rejects(
+        workflows[command]({ workId: 'wrk_test', executionMode: 'local-worker', revision: 2 }),
+        error => error.code === 'REVISION_CONFLICT',
+      );
+    }
+    const prompt = await workflows['generate-outline']({ workId: 'wrk_test', executionMode: 'local-worker' });
+    assert.equal(prompt.subject, 'member');
+    assert.equal(prompt.platformCreditsEstimated, 0);
+    assert.deepEqual([...keys.values()], [2, 2]);
+    assert.deepEqual(calls, { platform: 0, reserve: 0, charge: 0 });
   });
 });
 

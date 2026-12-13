@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 export const WORKFLOW_COMMANDS = Object.freeze([
   'generate-ideas', 'generate-outline', 'build-assets', 'generate-subtitles',
   'generate-music', 'split-shots', 'render-shot-frames', 'deliver-work',
@@ -61,7 +62,7 @@ function requireList(value, label) {
 }
 
 export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
-  async function resolveMode(input) {
+  async function resolveMode(input, command) {
     const mode = input.executionMode ?? (input.billingMode === 'byok' ? 'local-worker' : 'auto');
     if (!WORKFLOW_MODES.has(mode)) throw new Error('executionMode must be auto, platform, or local-worker.');
     if (input.creativeEngineMode === 'platform_engine') {
@@ -70,15 +71,18 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
     if (input.creativeEngineMode !== undefined && input.creativeEngineMode !== 'basic') {
       throw new Error('creativeEngineMode must be basic or platform_engine.');
     }
-    if (mode === 'platform' || input.billingMode === 'platform') return { mode: 'platform' };
+    if (mode === 'platform') return { mode };
+    if (input.billingMode === 'platform') throw new Error('Choose executionMode=platform explicitly.');
     const [account] = await Promise.all([client.getMembership(), client.getManifest()]);
     const eligible = account?.membership?.isMember === true && account.membership.status === 'active'
       && Number(account.membership.entitlements?.workerConcurrency) > 0;
-    if (eligible && account.features?.localWorkerEnabled === true) return { ...account, mode: 'local-worker' };
-    if (mode === 'local-worker') {
-      throw new Error('Local Worker requires an active membership with Worker access on this site.');
+    if (eligible && account.membership.plan !== 'free' && account.localWorkerAccess?.eligible !== false &&
+        account.features?.localWorkerEnabled === true) return { ...account, mode: 'local-worker' };
+    if (mode === 'auto' && Object.hasOwn(LOCAL_TEXT_TASKS, command) &&
+        !(command === 'generate-subtitles' && ['voice', 'video'].includes(input.payload.source))) {
+      return { ...account, mode: 'local-worker', manualOnly: true };
     }
-    return { mode: 'platform' };
+    throw new Error('Local Worker requires an active membership with Worker access on this site. Use manual editing or explicitly choose platform.');
   }
 
   async function finishJob(response, { poll, workId }, local = false) {
@@ -94,7 +98,9 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
   }
 
   async function localJob(input, type, payload) {
-    const queued = await client.createLocalWorkerJob(input.workId, type, payload);
+    const key = createHash('sha256').update(JSON.stringify([input.workId, type, payload,
+      input.requestId ?? input.revision ?? null, input.payload.prompt ?? null])).digest('hex');
+    const queued = await client.createLocalWorkerJob(input.workId, type, payload, 'local_' + key);
     return finishJob(queued, input, true);
   }
 
@@ -330,11 +336,45 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
   };
 
   return Object.freeze(Object.fromEntries(WORKFLOW_COMMANDS.map((command) => [command, async (options = {}) => {
-    const input = { ...options, payload: options.payload ?? {} };
+    const { confirmPlatform, requestId, ...payload } = options.payload ?? {};
+    const input = { ...options, payload, requestId: options.requestId ?? requestId };
     assertNoInlineMedia(input.payload);
     if (command !== 'generate-ideas') nonempty(input.workId, 'workId');
     const fileOnly = command === 'generate-music' && input.payload.filePath !== undefined;
     const delivery = command === 'deliver-work';
-    return commands[command](input, fileOnly || delivery ? { mode: 'local-worker' } : await resolveMode(input));
+    const manualAssets = command === 'build-assets' && (payload.generate === false ||
+      (payload.assets?.length && !payload.assetIds?.length && payload.assets.every(asset => asset.filePath)));
+    const manualScript = command === 'generate-subtitles' && payload.source === 'script' && payload.scriptText;
+    const returned = input.localResult && Object.hasOwn(LOCAL_TEXT_TASKS, command);
+    if (returned && command === 'generate-subtitles' && ['voice', 'video'].includes(payload.source)) {
+      throw new Error('Text results cannot start transcription.');
+    }
+    if (returned && command !== 'generate-ideas') {
+      const current = await getWork(input.workId);
+      if (!Number.isInteger(input.revision) || current.revision !== input.revision) {
+        if (command === 'generate-outline' && Number.isInteger(input.revision) &&
+            current.revision === input.revision + 1 && Object.keys(input.localResult.outline ?? {}).length &&
+            Object.entries(input.localResult.outline).every(([key, value]) => current.outline?.[key] === value)) {
+          return wrapped('direct', { revision: current.revision, alreadyPresent: true });
+        }
+        throw new Error('REVISION_CONFLICT: preserve localResult and inspect the original work before applying.');
+      }
+    }
+    const direct = fileOnly || delivery || manualAssets || manualScript || returned;
+    const account = direct ? { mode: 'local-worker' } : await resolveMode(input, command);
+    if (account.mode === 'platform' && (options.confirmPlatform ?? confirmPlatform) !== true) {
+      return wrapped('platform', { status: 'needs_platform_confirmation', command }, null);
+    }
+    if (account.mode === 'local-worker' && !direct && input.workId) {
+      input.revision ??= await resolveRevision(input.workId, input.revision);
+    }
+    const result = await commands[command](input, account);
+    if (result.status === 'needs_local_text') {
+      if (account.manualOnly) return wrapped('direct', {
+        status: 'needs_manual_text', prompt: result.basicPrompt, revision: input.revision, workId: input.workId,
+      });
+      return { ...result, subject: account.membership?.userId, workId: input.workId, revision: input.revision };
+    }
+    return result;
   }])));
 }

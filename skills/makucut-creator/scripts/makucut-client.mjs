@@ -284,9 +284,9 @@ export function createMakucutClient(options = {}) {
     getManifest: () => request('/api/v1/agent/manifest', { auth: false }),
     whoami: () => request('/api/v1/me'),
     getMembership: () => request('/api/v1/membership/me'),
-    createLocalWorkerJob: (workId, type, payload) => request(
+    createLocalWorkerJob: (workId, type, payload, idempotencyKey = true) => request(
       `/api/v1/works/${enc(workId)}/local-worker-jobs`,
-      { method: 'POST', idempotencyKey: true, body: { type, payload } },
+      { method: 'POST', idempotencyKey, body: { type, payload } },
     ),
     getLocalWorkerJob: (workId, jobId) => request(
       `/api/v1/works/${enc(workId)}/local-worker-jobs/${enc(jobId)}`,
@@ -588,10 +588,13 @@ export function createMakucutClient(options = {}) {
       const job = res?.job ?? res;
       const status = job?.status;
 
-      if (status === 'pending_reconcile') {
+      if (job.delivery?.version === 1 && job.delivery.phase === 'paused') {
+        return { job, status: 'paused', terminal: false, needsReconcile: false, timedOut: false };
+      }
+      if (status === 'pending_reconcile' || job.delivery?.phase === 'pending_reconcile') {
         return {
           job,
-          status,
+          status: 'pending_reconcile',
           terminal: false,
           needsReconcile: true,
           timedOut: false,
