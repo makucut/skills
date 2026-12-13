@@ -24,6 +24,37 @@ Use the following labels in both languages.
 - **Unavailable** includes platform video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
+## Maintainer baseline (2026-12-13)
+
+Public main `99d5848` and guidance revision `b4ba7ff` share Creator tree
+`39b0dfe5419cfdebfcde5cdc13c818376aba17b4` (10 files). The source tree checked
+on this date matched. The original sync commit does not identify the source
+revision. Record source and destination SHAs in the internal release record.
+Compare the Creator subtree at each pinned commit before changing the checker.
+A match establishes file parity only. If source evidence is missing, mark it
+unknown. Never infer the installed or hosted version from a repository SHA.
+
+The public snapshot predates the local README corrections. Its browser-free
+claim excludes initial delegation and reconciliation. Its planned Worker label
+does not describe the CLI eligibility check. Creator SKILL.md still lists
+platform video generation. Correct that claim upstream before the next sync.
+Use these bilingual review rules even when older text conflicts:
+
+| Review point | English | 中文 |
+| --- | --- | --- |
+| Access | First delegate in Studio. Connect privately, verify identity and ask before spending. | 首次在 Studio 签发委托，终端私下连接并核对身份，付费前须确认。 |
+| Active membership | Advanced matching and eligible Worker jobs with local keys require no credit purchase. Check actual access. Provider charges may apply. Membership includes no consumable credits. | 有效会员可用高级自动匹配及获准的 Worker 自带密钥任务，无需购买积分。核实权限，供应商可能收费，会员不含消耗积分。 |
+| Expired membership | Use basic or custom prompts on the page manually or with an authorized agent. No advanced matching or automatic Worker key use. Escalate in-flight expiry. | 过期后可手动或授权 Agent 操作页面，使用基础或自定义提示词。禁用高级匹配和 Worker 自动用密钥。在途过期待裁决。 |
+| Video | Platform video generation is closed. Clip upload, transcription and frame generation are separate operations. | 平台视频生成暂未开放。上传已有片段、转字幕与生成参考帧是独立操作。 |
+| Recovery | Stop after local failure. On 409 read and merge before writing. For pending_reconcile retain the job ID, stop and check Studio with the user. | 本机失败即停。409 先拉新合并。待对账时保留作业编号，停止重试，请用户回 Studio 核对。 |
+
+These are guidance rules. The CLI does not prove enforcement. In workflow
+mode selection, `auto` can select the platform when Worker eligibility is absent.
+For local-only generation require `--execution-mode local-worker` on supported
+workflows and no conflicting platform override. Check active membership,
+positive Worker concurrency and the site switch. Stop if any check fails.
+Advanced matching does not establish availability of `platform_engine`.
+
 ## Guide one decision at a time
 
 Explain what the creator will see next and why. Offer a concrete default in
@@ -67,14 +98,18 @@ From a clean public checkout on `main`, run these offline checks before a PR:
 
 ```sh
 git rev-parse HEAD
+node scripts/check-creator-baseline.mjs
 node skills/makucut-creator/scripts/makucut.mjs --help
 ./scripts/validate.sh
 node --test skills/makucut-creator/tests/config.test.mjs
 git diff --check
 ```
 
-Expect a revision, matching command names, zero test failures and no whitespace
-errors. Check links and compare both languages for the same decisions and stops.
+Expect 52 unique advertised commands matching dispatch, 3 shared README
+commands, 31 Creator and 6 format example names, and 29 guidance names.
+The check covers explicit CLI invocations and the guidance table and stops.
+Review flags, input semantics and bilingual policy wording separately.
+Expect zero test failures and no whitespace errors. Check links and compare both languages for the same decisions and stops.
 Use synthetic data only. Label simulated evidence separately from live results.
 For the clerk's first sunrise after the rain, try a still wet window (one
 frame), the clerk turning toward the light (start and end frames), then a still
