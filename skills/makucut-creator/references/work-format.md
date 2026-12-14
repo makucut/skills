@@ -255,6 +255,8 @@ After a shot reference frame or video clip is uploaded, the server realigns that
 Set the source and target origins and delegation credentials independently. Pass
 `--source-config` and `--target-config` for private connection files, or use
 `MAKUCUT_SOURCE_TOKEN` and `MAKUCUT_TARGET_TOKEN` with the corresponding base URLs.
+An omitted site falls back to the configured site or `https://makucut.com`.
+Shared environment credentials apply to `MAKUCUT_BASE_URL` or the default site.
 The source delegation needs read access to the source work. The target delegation
 needs permission to create a work and read it back for verification.
 
@@ -269,6 +271,9 @@ An interrupted import can resume with the same bundle. The target skips media
 whose SHA-256 and size already match, then creates an editable draft when every
 file is present. The report includes the target work ID, remapped references, and
 any mismatched fields or files. Transfer uses zero generation credits.
+An inconsistent report returns exit code `2` and `ok: false` with
+`TRANSFER_INCONSISTENT`. The error includes the target work ID and mismatch
+details even with `--quiet` or `--select`.
 
 ### `submit-candidate` (`POST /api/v1/works/:workId/candidates`)
 

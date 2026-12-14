@@ -96,3 +96,24 @@ export function failureOutput(command, error) {
     },
   };
 }
+
+export function transferMismatchOutput(command, report) {
+  const output = failureOutput(command);
+  const bundleId = typeof report.bundleId === 'string' && /^[a-f0-9]{64}$/.test(report.bundleId) ? report.bundleId : null;
+  const mismatchedPaths = Array.isArray(report.mismatchedPaths)
+    ? report.mismatchedPaths.map(field).filter((path) => path && cleanMessage(path, '') === path)
+    : [];
+  const missingFiles = Array.isArray(report.missingFiles)
+    ? report.missingFiles.map((id) => safeId(id, 'med_')).filter(Boolean)
+    : [];
+  return {
+    ...output,
+    workId: safeId(report.workId, 'wrk_'),
+    error: {
+      ...output.error,
+      code: 'TRANSFER_INCONSISTENT',
+      message: 'The target work did not match the transfer bundle.',
+      context: { consistent: false, complete: report.complete === true, bundleId, mismatchedPaths, missingFiles },
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
@@ -16,6 +17,155 @@ const execFileAsync = promisify(execFile);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = join(__dirname, '..');
+
+test('CLI transfer falls back to the default site and isolates each connection', async (t) => {
+  const fixture = await transferFixture(t);
+  const { source, target, bundle, status } = fixture;
+  const emptyConfig = join(fixture.directory, 'empty.env');
+  await writeFile(emptyConfig, 'MAKUCUT_BASE_URL=" "\nMAKUCUT_TOKEN=""\n');
+  const defaultExport = await fixture.run(['export-work', '--work-id', source.id, '--out', fixture.directory + '/exported'], {
+    MAKUCUT_TOKEN: source.token,
+  }, [fixture.request(source, 'GET', source.manifest, bundle, { baseUrl: 'https://makucut.com', basicAuth: null })]);
+  assert.equal(defaultExport.code, 0);
+  assert.equal(defaultExport.output.workId, source.id);
+
+  const defaultImport = await fixture.run(['import-work', '--bundle', fixture.bundlePath, '--config', emptyConfig], {
+    MAKUCUT_TOKEN: target.token,
+  }, fixture.importRequests(true, { baseUrl: 'https://makucut.com', basicAuth: null }));
+  assert.equal(defaultImport.code, 0);
+  assert.equal(defaultImport.output.consistent, true);
+
+  const sourceConfig = join(fixture.directory, 'source.env');
+  const targetConfig = join(fixture.directory, 'target.env');
+  await writeFile(sourceConfig, `MAKUCUT_BASE_URL=${source.baseUrl}\nMAKUCUT_TOKEN=${source.token}\n`);
+  await writeFile(targetConfig, `MAKUCUT_BASE_URL=${target.baseUrl}\n`);
+  const transferred = await fixture.run([
+    'transfer-work', '--work-id', source.id, '--out', fixture.bundlePath, '--output', 'json',
+    '--source-base-url', source.baseUrl, '--source-config', sourceConfig, '--target-config', targetConfig,
+  ], {
+    MAKUCUT_SOURCE_BASIC_AUTH: source.basicAuth,
+    MAKUCUT_TARGET_TOKEN: target.token,
+    MAKUCUT_BASE_URL: source.baseUrl,
+    MAKUCUT_TOKEN: source.token,
+    MAKUCUT_BASIC_AUTH: source.basicAuth,
+  }, [fixture.request(source, 'GET', source.manifest, bundle), ...fixture.importRequests(true, { basicAuth: null })]);
+  assert.equal(transferred.code, 0);
+  assert.equal(transferred.output.ok, true);
+  assert.equal(transferred.output.data.bundleId, status.bundleId);
+
+  const fallback = await fixture.run([
+    'verify-work', '--bundle', fixture.bundlePath, '--work-id', target.id,
+    '--target-base-url', ' ', '--target-config', emptyConfig,
+  ], { MAKUCUT_TARGET_BASE_URL: ' ', MAKUCUT_BASE_URL: target.baseUrl, MAKUCUT_TOKEN: target.token }, [
+    fixture.request(target, 'GET', target.verify, { ...status, consistent: true }, { basicAuth: null }),
+  ]);
+  assert.equal(fallback.code, 0);
+  assert.equal(fallback.output.consistent, true);
+
+  const blocked = await fixture.run([
+    'import-work', '--bundle', fixture.bundlePath, '--target-config', targetConfig, '--output', 'json',
+  ], { MAKUCUT_BASE_URL: source.baseUrl, MAKUCUT_TOKEN: source.token, MAKUCUT_BASIC_AUTH: source.basicAuth }, []);
+  assert.equal(blocked.code, 1);
+  assert.equal(blocked.output.ok, false);
+});
+
+test('CLI reports transfer mismatches with an unsuccessful envelope and exit code', async (t) => {
+  const fixture = await transferFixture(t);
+  const { source, target, bundle, status } = fixture;
+  const env = {
+    MAKUCUT_SOURCE_BASE_URL: source.baseUrl, MAKUCUT_SOURCE_TOKEN: source.token,
+    MAKUCUT_TARGET_BASE_URL: target.baseUrl, MAKUCUT_TARGET_TOKEN: target.token,
+    MAKUCUT_SOURCE_BASIC_AUTH: source.basicAuth, MAKUCUT_TARGET_BASIC_AUTH: target.basicAuth,
+  };
+  for (const [args, requests] of [
+    [['import-work', '--bundle', fixture.bundlePath], fixture.importRequests(false)],
+    [['transfer-work', '--work-id', source.id, '--out', fixture.bundlePath], [
+      fixture.request(source, 'GET', source.manifest, bundle), ...fixture.importRequests(false),
+    ]],
+    [['verify-work', '--work-id', target.id, '--bundle', fixture.bundlePath], [
+      fixture.request(target, 'GET', target.verify, fixture.report(false)),
+    ]],
+  ]) {
+    for (const flags of [['--output', 'json'], ['--output', 'json', '--quiet'],
+      ['--output', 'json', '--select', 'workId'], ['--select', 'workId']]) {
+      const { code, output } = await fixture.run([...args, ...flags], env, requests);
+      assert.equal(code, 2);
+      assert.equal(output.ok, false);
+      assert.equal(output.workId, target.id);
+      assert.equal(output.error.code, 'TRANSFER_INCONSISTENT');
+      assert.deepEqual(output.error.context, {
+        consistent: false, complete: true, bundleId: status.bundleId,
+        mismatchedPaths: ['audioMaster'], missingFiles: ['med_missing00001'],
+      });
+    }
+  }
+});
+
+async function transferFixture(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'makucut-transfer-test-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const source = {
+    baseUrl: 'https://source.example.invalid', id: 'wrk_source0000001',
+    token: 'mc_dlg_fixture_source', basicAuth: 'source:fixture-source-secret',
+    manifest: '/api/v1/works/wrk_source0000001/transfer-manifest',
+  };
+  const target = {
+    baseUrl: 'https://target.example.invalid', id: 'wrk_target0000001',
+    token: 'mc_dlg_fixture_target', basicAuth: 'target:fixture-target-secret',
+    verify: '/api/v1/work-transfers/wrk_target0000001/verify',
+  };
+  const bundle = { files: [], version: 1, work: { id: source.id, revision: 7 } };
+  const bundleId = createHash('sha256').update(JSON.stringify(bundle)).digest('hex');
+  const status = { bundleId, workId: target.id, missingFiles: [] };
+  const report = (consistent) => ({ ...status, complete: true, consistent,
+    missingFiles: consistent ? [] : ['med_missing00001'],
+    mismatchedPaths: consistent ? [] : ['audioMaster', 'https://example.invalid/secret'],
+    warnings: consistent ? [] : [`Basic ${Buffer.from(target.basicAuth).toString('base64')} ${target.token}`],
+  });
+  const bundlePath = join(directory, 'bundle');
+  await mkdir(join(bundlePath, 'media'), { recursive: true });
+  await writeFile(join(bundlePath, 'bundle.json'), JSON.stringify(bundle));
+  const callsPath = join(directory, 'calls.jsonl');
+  const mockPath = join(directory, 'mock-fetch.mjs');
+  await writeFile(mockPath, `
+    import { appendFileSync } from 'node:fs';
+    const requests = JSON.parse(process.env.MOCK_TRANSFER_REQUESTS);
+    globalThis.fetch = async (url, init) => {
+      const step = requests.shift();
+      const matched = step?.url === url && step.method === init.method &&
+        step.authorization === init.headers.get('authorization') &&
+        step.delegation === init.headers.get('x-makucut-authorization');
+      appendFileSync(process.env.MOCK_TRANSFER_CALLS, JSON.stringify({ url, matched }) + '\\n');
+      if (!matched) throw new Error('Unexpected mock transfer request');
+      return Response.json(step.response);
+    };
+  `);
+  const request = (site, method, path, response, overrides) => {
+    const { baseUrl, token, basicAuth } = { ...site, ...overrides };
+    return { method, url: baseUrl + path, response,
+      authorization: basicAuth ? `Basic ${Buffer.from(basicAuth).toString('base64')}` : `Bearer ${token}`,
+      delegation: basicAuth ? `Bearer ${token}` : null,
+    };
+  };
+  return {
+    directory, source, target, bundlePath, bundle, status, request, report,
+    importRequests: (consistent, overrides) => [
+      request(target, 'POST', '/api/v1/work-transfers', status, overrides),
+      request(target, 'POST', `/api/v1/work-transfers/${target.id}/complete`, report(consistent), overrides),
+    ],
+    async run(args, env, requests) {
+      await writeFile(callsPath, '');
+      const result = await execFileAsync(process.execPath, [
+        '--import', mockPath, join(SKILL_ROOT, 'scripts/makucut.mjs'), ...args,
+      ], { env: { ...env, XDG_CONFIG_HOME: directory, MOCK_TRANSFER_CALLS: callsPath,
+        MOCK_TRANSFER_REQUESTS: JSON.stringify(requests), MAKUCUT_LIVE_TESTS: '0' } }).catch((error) => error);
+      const calls = (await readFile(callsPath, 'utf8')).split('\n').filter(Boolean).map(JSON.parse);
+      assert.deepEqual(calls, requests.map(({ url }) => ({ url, matched: true })));
+      assert.doesNotMatch(result.stdout + result.stderr, /mc_dlg_fixture|fixture-.*-secret|Basic [A-Za-z0-9+/]+/);
+      return { code: result.code ?? 0, output: JSON.parse(result.stdout) };
+    },
+  };
+}
 
 test('CLI deletes and reorders units and shots with the supplied revision', async (t) => {
   const work = '/api/v1/works/wrk_test';

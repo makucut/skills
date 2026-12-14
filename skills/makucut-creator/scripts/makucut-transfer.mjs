@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createMakucutClient, DEFAULT_BASE_URL } from './makucut-client.mjs';
-import { loadCreatorConfig } from './makucut-config.mjs';
+import { defaultCreatorConfigPath, loadCreatorConfig } from './makucut-config.mjs';
 
 export const TRANSFER_COMMANDS = ['export-work', 'import-work', 'verify-work', 'transfer-work'];
 
@@ -158,10 +158,13 @@ export async function verifyWork(client, directory, workId) {
 
 async function transferClient(side, flags) {
   const env = 'MAKUCUT_' + side.toUpperCase();
-  const path = flags[side + '-config'] ?? flags.config;
-  const config = await loadCreatorConfig(typeof path === 'string' ? { configPath: path } : {});
-  const configuredUrl = flags[side + '-base-url'] ?? process.env[env + '_BASE_URL'] ??
-    flags['base-url'] ?? config.baseUrl ?? process.env.MAKUCUT_BASE_URL ?? DEFAULT_BASE_URL;
+  const nonblank = (value) => typeof value === 'string' ? value.trim() : '';
+  const configPath = nonblank(flags[side + '-config']) || nonblank(flags.config) || defaultCreatorConfigPath();
+  // Keep file and environment credentials separate so each can be matched to its own origin.
+  const config = await loadCreatorConfig({ configPath, env: {} });
+  const envUrl = nonblank(process.env.MAKUCUT_BASE_URL) || DEFAULT_BASE_URL;
+  const configuredUrl = nonblank(flags[side + '-base-url']) || nonblank(process.env[env + '_BASE_URL']) ||
+    nonblank(flags['base-url']) || config.baseUrl || envUrl;
   const url = new URL(configuredUrl);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
       (url.pathname && url.pathname !== '/')) {
@@ -174,12 +177,12 @@ async function transferClient(side, flags) {
       return false;
     }
   };
-  const matchesConfig = sameOrigin(config.baseUrl);
-  const matchesDefault = sameOrigin(process.env.MAKUCUT_BASE_URL || config.baseUrl || DEFAULT_BASE_URL);
-  const token = process.env[env + '_TOKEN'] || (matchesConfig ? config.token : '') ||
-    (matchesDefault ? process.env.MAKUCUT_TOKEN : '');
-  const basicAuth = process.env[env + '_BASIC_AUTH'] || (matchesConfig ? config.basicAuth : '') ||
-    (matchesDefault ? process.env.MAKUCUT_BASIC_AUTH : '');
+  const matchesConfig = sameOrigin(config.baseUrl || DEFAULT_BASE_URL);
+  const matchesEnv = sameOrigin(envUrl);
+  const token = nonblank(process.env[env + '_TOKEN']) || (matchesConfig ? config.token : '') ||
+    (matchesEnv ? nonblank(process.env.MAKUCUT_TOKEN) : '');
+  const basicAuth = nonblank(process.env[env + '_BASIC_AUTH']) || (matchesConfig ? config.basicAuth : '') ||
+    (matchesEnv ? nonblank(process.env.MAKUCUT_BASIC_AUTH) : '');
   if (!token) {
     throw new Error(`Set ${env}_TOKEN or pass --${side}-config with credentials for this origin.`);
   }
