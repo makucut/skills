@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `810b897`, Node.js 22+. Check the installed
+Baseline: Creator sync `b79facc`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -26,12 +26,15 @@ Use the following labels in both languages.
 
 ## Maintainer baseline (2026-12-14)
 
-Creator sync `810b897` replaces tree `39b0dfe5419cfdebfcde5cdc13c818376aba17b4`
-(public snapshot `99d5848`) with `a6f96a013649366804fbf103bd355435ce182b57`.
-All ten files match the reviewed source snapshot. Keep the source commit and
+Creator sync `b79facc` replaces tree `2f79a9ed7d7b2566fe38e8e80a55b38085a0ad71`
+(public snapshot `6d39ac6`) with `179de57cc4e4937814fedbffc8f3140b5bb7afb3`.
+All eleven files match the reviewed source snapshot. Keep the source commit and
 destination commit paired in the internal release record. Compare both trees
-before updating the checker. A match proves file parity only. Check the actual
-installed version before relying on the new workflow confirmation behavior.
+before updating the checker. A match proves file parity only. Check installed help first.
+The six MV table commands are client capabilities only. Stop unless the selected
+site returns schema version 1, catalogVersion and cards through `mv-presets`.
+Review each preflight diff and obtain approval before applying the exact
+document and digest. Saving a table does not generate media.
 
 | Review point | English | 中文 |
 | --- | --- | --- |
@@ -112,8 +115,8 @@ node --test skills/makucut-creator/tests/config.test.mjs
 git diff --check
 ```
 
-Expect 52 unique advertised commands matching dispatch, 3 shared README
-commands, 31 Creator and 6 format example names, and 29 guidance names.
+Expect 58 unique advertised commands matching dispatch, 3 shared README
+commands, 32 Creator and 6 format example names, and 29 guidance names.
 The check covers explicit CLI invocations and the guidance table and stops.
 Review flags, input semantics and bilingual policy wording separately.
 Expect zero test failures and no whitespace errors. Check links and compare both languages for the same decisions and stops.

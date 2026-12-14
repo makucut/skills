@@ -12,18 +12,18 @@ const read = path => readFileSync(root + path, 'utf8');
 const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, encoding: 'utf8' }).trim();
 const names = (text, pattern) => new Set(Array.from(text.matchAll(pattern), m => m[1]));
 const tree = run('git', 'rev-parse', 'HEAD:' + mirror);
-assert.equal(tree, '2f79a9ed7d7b2566fe38e8e80a55b38085a0ad71', 'Review the new Creator tree before updating the baseline');
+assert.equal(tree, '179de57cc4e4937814fedbffc8f3140b5bb7afb3', 'Review the new Creator tree before updating the baseline');
 assert.equal(run('git', 'status', '--porcelain', '--', mirror), '', 'Uncommitted Creator changes');
 
 // Parse usage lines only. The explanatory sentence about two workflows is not a command.
 const help = run(process.execPath, cli, '--help');
-const advertised = names(help, /^  ([a-z][a-z-]*)(?= {2,}| --)/gm);
+const advertised = names(help, /^  ([a-z][a-z-]*)(?= {2,}| --| \[--)/gm);
 const direct = names(read(cli), /^    case '([a-z-]+)':/gm);
 assert.ok(read(cli).includes("if (command === 'connect')"));
 direct.add('connect');
 const registered = new Set([...direct, ...WORKFLOW_COMMANDS, ...TRANSFER_COMMANDS]);
 assert.deepEqual([...advertised].sort(), [...registered].sort(), 'Help and CLI dispatch differ');
-assert.equal(registered.size, 52);
+assert.equal(registered.size, 58);
 console.log('Creator', tree, 'commands', registered.size);
 
 const examples = path => names(read(path), /makucut\.mjs"?\s+([a-z][a-z-]*)/g);
@@ -39,7 +39,7 @@ const chinese = examples('README-cn.md');
 assert.deepEqual(english, chinese, 'Quick starts differ');
 assert.deepEqual(english, new Set(['connect', 'manifest', 'whoami']));
 check('README pair', english, 3);
-for (const [file, count] of [['SKILL.md', 31], ['references/work-format.md', 6]]) {
+for (const [file, count] of [['SKILL.md', 32], ['references/work-format.md', 6]]) {
   check(file, examples(mirror + '/' + file), count);
 }
 const guide = read('AGENTS.md').split('## Guide one decision at a time')[1]?.split('## Ownership')[0];
