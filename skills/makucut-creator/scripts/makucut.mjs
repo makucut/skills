@@ -26,6 +26,12 @@ Discovery & Account:
   manifest                                             GET /api/v1/agent/manifest
   whoami                                               GET /api/v1/me
   presets                                              GET /api/v1/presets
+  mv-presets [--locale zh-CN|en]
+  export-table --work-id <id> --scope outline|units|shots
+  complete-shots --work-id <id> [--unit-id <id>] --json-file <request-or-empty-table-rows>
+  estimate-shots --work-id <id> --unit-id <id> --json-file <estimate-request>
+  preflight-table --work-id <id> --json-file <document>
+  apply-table --work-id <id> --json-file <confirmed-request> --idempotency-key <key>
   list-works                                           GET /api/v1/works
   get-work --work-id <id>                              GET /api/v1/works/:workId
   state --work-id <id>                                 Inspect playback blockers and next action
@@ -174,17 +180,35 @@ function parseRevision(flags, required = false) {
   return num;
 }
 
+/** @param {string} raw */
+function parseTableJson(raw) {
+  // Check decoded names per object before JSON.parse can discard an earlier value.
+  const objects = [];
+  for (const [token] of raw.matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}]/g)) {
+    if (token === '{') objects.push(new Set());
+    else if (token === '}') objects.pop();
+    else if (token.endsWith(':')) {
+      const keys = objects.at(-1);
+      const key = JSON.parse(token.slice(0, -1));
+      if (keys?.has(key)) throw new Error('Duplicate JSON key in table input. Keep one value per key.');
+      keys?.add(key);
+    }
+  }
+  return JSON.parse(raw);
+}
+
 /**
  * @param {Record<string, string | boolean>} flags
  * @param {boolean} required
+ * @param {(raw: string) => any} parse
  */
-async function readJsonPayload(flags, required = false) {
+async function readJsonPayload(flags, required = false, parse = JSON.parse) {
   if (typeof flags['json-file'] === 'string') {
     const raw = await readFile(flags['json-file'], 'utf8');
-    return JSON.parse(raw);
+    return parse(raw);
   }
   if (typeof flags.json === 'string') {
-    return JSON.parse(flags.json);
+    return parse(flags.json);
   }
   if (required) {
     throw new Error('Missing JSON payload: pass --json \'{...}\' or --json-file <path>');
@@ -442,6 +466,38 @@ async function main() {
     case 'whoami':
       result = await client.whoami();
       break;
+    case 'mv-presets':
+      result = await client.getMvPresets(flags.locale ?? 'zh-CN');
+      break;
+    case 'export-table': {
+      const scope = requireFlag(flags, 'scope');
+      if (!['outline', 'units', 'shots'].includes(scope)) throw new Error('Use outline, units or shots.');
+      result = await client.exportTable(requireFlag(flags, 'work-id'), scope);
+      break;
+    }
+    case 'preflight-table':
+    case 'apply-table':
+    case 'complete-shots':
+    case 'estimate-shots': {
+      const workId = requireFlag(flags, 'work-id');
+      const payload = await readJsonPayload(flags, true, parseTableJson);
+      if (command === 'apply-table') {
+        result = await client.applyTable(workId, payload, requireFlag(flags, 'idempotency-key'));
+      } else if (command === 'preflight-table') {
+        result = await client.preflightTable(workId, payload.document ?? payload);
+      } else if (command === 'estimate-shots') {
+        result = await client.estimateShots(workId, requireFlag(flags, 'unit-id'), payload);
+      } else if (Array.isArray(payload)) {
+        const selectedUnitId = requireFlag(flags, 'unit-id');
+        const { document } = await client.exportTable(workId, 'shots');
+        if (document.data.shots.length) throw new Error('Existing shots require a full exported document with stable IDs.');
+        document.data.shots = payload.map(row => ({ params: {}, framePrompts: {}, ...row }));
+        result = await client.completeShots(workId, { document, selectedUnitId, matching: 'basic' });
+      } else {
+        result = await client.completeShots(workId, payload);
+      }
+      break;
+    }
     case 'presets':
       result = await client.getPresets();
       break;

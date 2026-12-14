@@ -292,6 +292,21 @@ export function createMakucutClient(options = {}) {
       `/api/v1/works/${enc(workId)}/local-worker-jobs/${enc(jobId)}`,
     ),
     getPresets: () => request('/api/v1/presets'),
+    getMvPresets: (locale = 'zh-CN') => request('/api/v1/presets?pipelineId=mv_song_v1&locale=' + enc(locale)),
+    exportTable: (id, scope) => request('/api/v1/works/' + enc(id) + '/tables/' + enc(scope)),
+    preflightTable: (id, document) => request('/api/v1/works/' + enc(id) + '/tables/' + enc(document.scope) + '/preflight',
+      { method: 'POST', body: { document } }),
+    applyTable: (id, body, idempotencyKey) => {
+      if (!idempotencyKey || body?.document?.workId !== id || body.confirmed !== true ||
+          !Array.isArray(body.confirmedDeleteIds) || !/^[0-9a-f]{64}$/.test(body.changeDigest)) {
+        throw new Error('Provide the reviewed document, digest, confirmation, deletion IDs and a stable idempotency key.');
+      }
+      return request('/api/v1/works/' + enc(id) + '/tables/' + enc(body.document.scope) + '/apply',
+        { method: 'POST', body, idempotencyKey, headers: { 'If-Match': '"' + body.document.expectedRevision + '"' } });
+    },
+    completeShots: (id, body) => request('/api/v1/works/' + enc(id) + '/shots/complete', { method: 'POST', body }),
+    estimateShots: (id, unitId, body) => request('/api/v1/works/' + enc(id) + '/units/' + enc(unitId) + '/shots/estimate',
+      { method: 'POST', body }),
     listWorks: () => request('/api/v1/works'),
     getWork: (workId) => request(`/api/v1/works/${enc(workId)}`),
     getAgentState: (workId) => request(`/api/v1/works/${enc(workId)}/agent-state`),
