@@ -233,3 +233,14 @@ revision and entity IDs, and check `error.retryPolicy` before retrying. The
 `state --work-id <id>` and `preview-manifest --work-id <id>` commands expose
 playback readiness and the draft's media bindings. If the job needs
 reconciliation, report its ID and wait for manual review.
+
+### Song-first MV tables (candidate)
+
+Run `node "${SKILL_DIR}/scripts/makucut.mjs" mv-presets` on the selected site. Require `mvTables.schemaVersion === 1`, `catalogVersion` and `cards`. If absent, stop this workflow. Never substitute a generation command. Use `mvTables.advanced` only to show matching choices. The server checks access on every request.
+
+All commands below take `--work-id <wrk_...>`. Start with confirmed song timing. Use `export-table --scope outline`, then repeat for `units` and `shots`, refreshing after each save. Keep every existing ID and absolute millisecond cut. A missing row is an error. Deletions require explicit IDs.
+
+- For an empty shot table and one selected unit, `complete-shots --unit-id <uni_...> --json-file rows.json` accepts an array such as `[{"order":0,"visualNotes":"静态：窗前的人物与窗框同在画面中"}]`. For existing cuts pass the full request object with `document` and optional `matching` instead. Review the candidate and resolve open issues. Completion never saves.
+- `estimate-shots --unit-id <uni_...> --json-file estimate.json` takes expectedRevision, audioVersionHash and catalogVersion from the export, plus optional strategy and targetShotCount. It never creates shots.
+- `preflight-table --json-file edited.json` takes the edited document or `{"document":...}`. Review diff, impact and issues. Every edit invalidates the previous digest.
+- Only after approval use `apply-table --json-file approved.json --idempotency-key <stable-key>`. Supply the exact document, changeDigest, confirmed set to true and confirmedDeleteIds (empty if none). Reuse that key only for the identical body. On conflict stop and refresh. Save does not generate media. Complete imported shots can use a separately authorized frames-only operation without selecting a recipe.

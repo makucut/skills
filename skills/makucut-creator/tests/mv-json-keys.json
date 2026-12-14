@@ -1,0 +1,32 @@
+[
+  {
+    "command": "apply-table",
+    "accept": false,
+    "raw": "{\"document\":{\"workId\":\"wrk_test\",\"scope\":\"shots\"},\"confirmed\":false,\"confirmed\":true,\"confirmedDeleteIds\":[],\"changeDigest\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+    "command": "complete-shots",
+    "accept": false,
+    "raw": "[{\"order\":0,\"visualNotes\":\"A\",\"visual\\u004eotes\" : \"B\"}]"
+  },
+  {
+    "command": "estimate-shots",
+    "accept": false,
+    "raw": "{\"settings\":{\"\\u5149\":\"A\",\"光\":\"A\"}}"
+  },
+  {
+    "command": "preflight-table",
+    "accept": false,
+    "raw": "{\"scope\":\"shots\",\"data\":{\"shots\":[{\"a\\\"b\":1,\"a\\u0022b\":2}]}}"
+  },
+  {
+    "command": "preflight-table",
+    "accept": true,
+    "raw": "{\"scope\":\"shots\",\"data\":{\"shots\":[{\"order\":0,\"visualNotes\":\"{\\\"order\\\":1}\",\"params\":{\"order\":2}},{\"order\":1,\"visualNotes\":\"\\\\\",\"params\":{\"order\":3}}]}}"
+  },
+  {
+    "command": "preflight-table",
+    "accept": true,
+    "raw": "{\"scope\":\"shots\",\"data\":{\"A\":0,\"a\":1,\"é\":2,\"e\\u0301\":3,\"__proto__\":4}}"
+  }
+]

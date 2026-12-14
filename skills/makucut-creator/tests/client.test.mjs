@@ -1089,3 +1089,64 @@ test('CLI JSON provides structured output for state, manifest, failures and job 
   const network = await run('state', '--work-id', workId);
   assert.equal(network.json.error.code, 'NETWORK_ERROR');
 });
+
+test('MV CLI completes an empty table and only applies an explicitly reviewed digest', async () => {
+  const calls = [];
+  const document = { scope: 'shots', workId: 'wrk_test', expectedRevision: 7, data: { shots: [], deleteIds: [] } };
+  await withWorkflowServer((req, payload) => {
+    calls.push([req.method, req.url, payload, req.headers['idempotency-key']]);
+    return { body: req.method === 'GET' ? { document } : { ok: true } };
+  }, async (_, baseUrl) => {
+    const run = (...args) => execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'), ...args, '--work-id', 'wrk_test',
+    ], { env: { ...process.env, XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: baseUrl,
+      MAKUCUT_TOKEN: 'mc_dlg_test', MAKUCUT_BASIC_AUTH: '' } });
+    const rows = [{ order: 0, visualNotes: '静态：窗前人物' }];
+    await run('complete-shots', '--unit-id', 'uni_test', '--json', JSON.stringify(rows));
+    const candidate = { ...document, data: { ...document.data, shots: rows } };
+    await run('preflight-table', '--json', JSON.stringify(candidate));
+    await assert.rejects(run('apply-table', '--json', JSON.stringify(candidate)));
+    await run('apply-table', '--json', JSON.stringify({ document: candidate, confirmed: true,
+      confirmedDeleteIds: [], changeDigest: 'a'.repeat(64) }), '--idempotency-key', 'review-001');
+    await run('estimate-shots', '--unit-id', 'uni_test', '--json', '{"expectedRevision":7}');
+    await run('mv-presets');
+    assert.deepEqual(calls.map(c => c[1]), [
+      WORKFLOW_PATH + '/tables/shots', WORKFLOW_PATH + '/shots/complete',
+      WORKFLOW_PATH + '/tables/shots/preflight', WORKFLOW_PATH + '/tables/shots/apply',
+      WORKFLOW_PATH + '/units/uni_test/shots/estimate', '/api/v1/presets?pipelineId=mv_song_v1&locale=zh-CN',
+    ]);
+    assert.equal(calls[1][2].selectedUnitId, 'uni_test');
+    assert.equal(calls[1][2].document.expectedRevision, 7);
+    assert.deepEqual(calls[1][2].document.data.shots[0].framePrompts, {});
+    assert.deepEqual(calls[2][2], { document: candidate });
+    assert.equal(calls[3][3], 'review-001');
+  });
+});
+
+test('MV CLI rejects duplicate JSON keys before any request and keeps independent keys', async () => {
+  const cases = JSON.parse(await readFile(new URL('./mv-json-keys.json', import.meta.url), 'utf8'));
+  const calls = [];
+  await withWorkflowServer((req, body) => {
+    calls.push(body);
+    return { body: { ok: true } };
+  }, async (_, baseUrl) => {
+    const file = join(configHome, 'table.json');
+    for (const { command, raw, accept } of cases) {
+      await writeFile(file, raw);
+      for (const input of [['--json', raw], ['--json-file', file]]) {
+        const run = execFileAsync(process.execPath, [
+          join(SKILL_ROOT, 'scripts/makucut.mjs'), command, '--work-id', 'wrk_test',
+          '--unit-id', 'uni_test', '--idempotency-key', 'review-001', ...input,
+        ], { env: { ...process.env, XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: baseUrl,
+          MAKUCUT_TOKEN: 'mc_dlg_test', MAKUCUT_BASIC_AUTH: '' } });
+        if (accept) {
+          await run;
+          assert.deepEqual(calls.splice(0), [{ document: JSON.parse(raw) }]);
+        } else {
+          await assert.rejects(run, { stderr: /Duplicate JSON key/ });
+          assert.deepEqual(calls, []);
+        }
+      }
+    }
+  });
+});
