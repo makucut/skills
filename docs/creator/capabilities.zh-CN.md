@@ -1,0 +1,21 @@
+# 创作各步骤的能力与证据
+
+[English](capabilities.en.md)
+
+本文对应公开 Skills 修订 `98f0558`。先核对本机安装版的帮助。**CLI** 表示帮助中列出且代码有实现。**页面** 表示 Studio 文档中说明的操作。**人工** 表示需要你决定或同意。**待验证** 表示仍须核对实际账号、草稿或下载文件。**不可用** 表示当前指引没有提供此能力。下列示例均为虚构，JSON 字段见[作品格式](../../skills/makucut-creator/references/work-format.md)。
+
+| 编号 | 你想做什么 | CLI 输入或 Studio 页面 | 人工决定 | 预期证据 | 何时停下或换一种做法 | 来源与修订 |
+| --- | --- | --- | --- | --- | --- | --- |
+| C01 | 连接第一个账号 | **页面** 获得访问批准后登录 Studio，打开「账号与积分 → Agent 委托」。**CLI** 用 `connect --base-url <url>`，在本机终端提示中私下输入委托令牌。`manifest` 用于匿名查询能力，`whoami` 用于核对连接的身份。 | **人工** 选择站点、到期时间、作品范围和允许的模式。自行输入令牌。 | 能力清单说明已公布的接口，身份以 `whoami` 结果为准。账号是否有资格仍须**待验证**。 | 身份或站点不符就停下。不要在聊天中发送令牌或供应商密钥。 | [中文说明 · 安全与访问](../../README-cn.md)、[CLI](../../skills/makucut-creator/scripts/makucut.mjs)，`98f0558` |
+| C02 | 继续原有草稿 | **CLI** 用已知的作品 ID 查看 `get-work --work-id work-demo` 和 `state --work-id work-demo`。 | **人工** 核对作品标题并确认要继续哪份草稿。 | 记录返回的作品 ID、修订号（编辑版本）和阻塞项。`work-demo` 是虚构示例。 | 当前账号无法访问草稿或身份与预期不符时停下，请所有者核对权限。 | [CLI](../../skills/makucut-creator/scripts/makucut.mjs)、[Creator 指南](../../skills/makucut-creator/SKILL.md)，`98f0558` |
+| C03 | 把灵感变成可编辑分镜 | **CLI** `generate-ideas` 接收含提示和风格的 JSON。`create-work` 接收含标题、风格和导演风格的 JSON。`generate-outline` 接收作品 ID 和 JSON 指令。Fountain 是纯文本剧本，制作单元组织一个情节段落，分镜是一个连续画面。`upsert-unit` 接收作品 ID、修订号和 JSON，更新时加单元 ID。`upsert-shot` 另需单元 ID，更新时加分镜 ID。 | **人工** 选择故事，确认大纲以及单元和分镜的顺序。 | 读回作品、单元和分镜 ID、顺序及时长。每次以返回的修订号继续编辑。 | 生成受限或提示需要手动内容时暂停，改用自己提供的剧本文本或手动分镜。 | [CLI](../../skills/makucut-creator/scripts/makucut.mjs)、[工作流实现](../../skills/makucut-creator/scripts/makucut-workflows.mjs)、[作品格式](../../skills/makucut-creator/references/work-format.md)，`98f0558` |
+| C04 | 准备画面、配音、配乐和字幕 | **CLI** 上传已有文件时，`upload-asset` 接收作品 ID、素材 ID 和文件。`upload-shot` 接收作品、单元、分镜 ID 和文件，静帧选参考帧位置。`upload-audio` 接收作品 ID、音轨类别（`voice` 或 `bgm`）和文件。使用当前修订号。需计费时先向 `quote` 提交 JSON 报价请求，再确认。`render-shot-frames` 接收作品 ID，可选单元 ID 和 JSON。`generate-audio` 接收作品 ID、修订号和配音或配乐 JSON。`generate-subtitles` 的帮助列出作品 ID、修订号及包含来源和语言的 JSON。 | **人工** 确认文件权利、要生成的参考帧、每项费用和执行方式。本机供应商也可能收费。 | 读回作品，核对上传文件或参考帧、独立的配音与配乐轨及字幕时间码。Worker 或平台实际可用性仍**待验证**。 | 价格或权限不明时暂停，改用人工文本或已有文件。视频生成**不可用**；已有片段可按文档上传。片段的平台代理转写需明确同意并遵循文档中的额度流程。 | [CLI](../../skills/makucut-creator/scripts/makucut.mjs)、[工作流实现](../../skills/makucut-creator/scripts/makucut-workflows.mjs)、[指引规范](../../AGENTS.md)，`98f0558` |
+| C05 | 修改前播放草稿 | **CLI** `state` 和 `preview-manifest` 各接收作品 ID。**页面** 在 Studio 打开同一份草稿的 H5 预演，分别播放本段和整部。 | **人工** 实际看画面、听声音，再选要改的内容。 | 状态和清单描述阻塞项和播放输入。实际播放在 Studio 检查前仍**待验证**。 | 先补齐缺失的分镜或输入。仅获得链接或清单不足以确认能播放。 | [CLI](../../skills/makucut-creator/scripts/makucut.mjs)、[Creator 预演说明](../../skills/makucut-creator/SKILL.md)，`98f0558` |
+| C06 | 只改一个分镜 | **CLI** 先用 `get-work --work-id <id>` 读回。用 `patch-shot` 提供作品、单元、分镜 ID、当前修订号和 JSON 修改，再执行 `get-work`。 | **人工** 确认目标分镜，并决定有冲突的编辑应如何合并。 | 按 ID、时长和媒体引用比较修改镜头及前后相邻镜头，保留新修订。重新生成是否只影响目标和是否能播放仍**待验证**。 | 遇到 409 时保留本机编辑，重新读取最新修订并保护并发改动。有冲突先请用户决定。 | [CLI](../../skills/makucut-creator/scripts/makucut.mjs)、[Creator 可靠性说明](../../skills/makucut-creator/SKILL.md#security-and-reliability-rules)，`98f0558` |
+| C07 | 把制作包交给剪辑师 | **CLI** `export-video-pack` 接收作品 ID，可选修订号和 JSON。用返回的作业 ID 执行 `wait-job`，成功后按文档通过已授权入口下载。也可用接受作品 ID 和可选 JSON 的 `deliver-work`，导出成功时会返回下载地址。 | **人工** 确认要交接的修订。提交候选和分享链接分别征得同意。 | 打开下载的 ZIP，按指定草稿核对清单、哈希、分镜、媒体和字幕。仅收到链接时下载和完整性均**待验证**。 | 作业或制作包与所选修订不符就停下。草稿搬运跨站转移可编辑草稿，候选是供评审的快照，分享授予访问权限。最终渲染在此**不可用**。 | [CLI](../../skills/makucut-creator/scripts/makucut.mjs)、[工作流实现](../../skills/makucut-creator/scripts/makucut-workflows.mjs)、[制作包和搬运格式](../../skills/makucut-creator/references/work-format.md)，`98f0558` |
+| C08 | 核对停下的作业 | **CLI** 用已知作业 ID 执行 `get-job` 或 `wait-job`。**页面** 遇到 `pending_reconcile` 时，保留原作业 ID，与创作者在 Studio 最近作业中核对。 | **人工** 检查保存的本机结果，核实原作业实际状态后再决定。 | 以现有作业的结果或状态为证据，记录 ID 和核对结果。 | 本机失败或结果不明时先停下并保留本机输出。待对账时不要盲目重提，也不要切换到平台付费。 | [CLI](../../skills/makucut-creator/scripts/makucut.mjs)、[Creator 可靠性说明](../../skills/makucut-creator/SKILL.md#security-and-reliability-rules)，`98f0558` |
+
+## 模拟走查
+
+- **空白配置** C01 先获得批准和 Studio 委托，再核对身份。失败就在 C01 停下。确认授权且没有已存草稿后，C03 从确定故事开始，C04 先确认素材权利和报价再准备媒体。C05 实际预演，C06 确认每处修改，C07 核对交接。任何阶段的原作业停下，都按 C08 核对。
+- **返回继续 `work-demo`** 先在 C01 复核身份，再用 C02 读取同一份草稿与修订号。访问失败就停下。按已有的修订和 ID 继续 C03 或 C04，修改前核对 C05 和 C06，确认修订后再用 C07 交接。若原作业待对账，则转到 C08，暂缓提交。
