@@ -4,7 +4,7 @@ import process from 'node:process';
 import { createMakucutClient, DEFAULT_BASE_URL, MakucutApiError } from './makucut-client.mjs';
 import { TRANSFER_COMMANDS, runTransfer } from './makucut-transfer.mjs';
 import { WORKFLOW_COMMANDS } from './makucut-workflows.mjs';
-import { successOutput, failureOutput } from './makucut-output.mjs';
+import { successOutput, failureOutput, transferMismatchOutput } from './makucut-output.mjs';
 import { loadCreatorConfig, saveCreatorConfig } from './makucut-config.mjs';
 
 const USAGE = `Makucut Creator CLI (zero-dependency Node ESM)
@@ -408,7 +408,11 @@ async function main() {
 
   if (TRANSFER_COMMANDS.includes(command)) {
     result = await runTransfer(command, flags, requireFlag);
-    if (result.consistent === false) process.exitCode = 2;
+    if (result.consistent === false) {
+      writeJson(transferMismatchOutput(command, result));
+      process.exitCode = 2;
+      return;
+    }
   } else if (WORKFLOW_COMMANDS.includes(command)) {
     const payload = await readJsonPayload(flags, command === 'generate-ideas');
     if (command === 'generate-music' && typeof flags.file === 'string') payload.filePath = flags.file;
