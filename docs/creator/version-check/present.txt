@@ -1,0 +1,2 @@
+  state --work-id <id>                                 Inspect playback blockers and next action
+  preview-manifest --work-id <id>                      Read the authorized preview manifest
