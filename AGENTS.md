@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `b79facc`, Node.js 22+. Check the installed
+Baseline: Creator sync `017218c`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -24,10 +24,10 @@ Use the following labels in both languages.
 - **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
-## Maintainer baseline (2026-12-14)
+## Maintainer baseline (2026-12-15)
 
-Creator sync `b79facc` replaces tree `2f79a9ed7d7b2566fe38e8e80a55b38085a0ad71`
-(public snapshot `6d39ac6`) with `179de57cc4e4937814fedbffc8f3140b5bb7afb3`.
+Creator sync `017218c` replaces tree `179de57cc4e4937814fedbffc8f3140b5bb7afb3`
+(public snapshot `faf3def`) with `401b1932089d86662936cc9fe104224ce4d80336`.
 All eleven files match the reviewed source snapshot. Keep the source commit and
 destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.
@@ -42,6 +42,7 @@ document and digest. Saving a table does not generate media.
 | Active membership | Advanced matching and eligible Worker jobs with local keys require no credit purchase. Check actual access. Provider charges may apply. Membership includes no consumable credits. | 有效会员可用高级自动匹配及获准的 Worker 自带密钥任务，无需购买积分。核实权限，供应商可能收费，会员不含消耗积分。 |
 | Expired membership | Use basic or custom prompts on the page manually or with an authorized agent. No advanced matching or automatic Worker key use. Inspect in-flight work before continuing. | 过期后可手动或授权 Agent 操作页面，使用基础或自定义提示词。禁用高级匹配和 Worker 自动用密钥。先核实在途作业状态。 |
 | Video | Neither path generates video. Existing clips can be uploaded and their audio transcribed with explicit platform approval. | 平台及本机 Worker 均不生成视频。已有视频可上传，经用户明确同意后可走平台转写。 |
+| Platform frames | Confirm one unit and frame role with a signed selection quote. Stop if unsupported or only an estimate is available. Never switch modes automatically. | 平台镜帧按单元、首帧或尾帧分别确认选镜签名报价。站点不支持或仅有估价时停止，不自动切换执行方式。 |
 | Recovery | Stop on failure or pause. On 409 preserve local results and merge. For pending_reconcile retain the job ID and check Studio with the user. | 失败或暂停即停。409 保留本机结果，拉新合并。待对账时保留作业编号，请用户回 Studio 核对。 |
 
 Check advanced matching and Worker access separately. Missing eligibility

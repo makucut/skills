@@ -12,7 +12,7 @@ const read = path => readFileSync(root + path, 'utf8');
 const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, encoding: 'utf8' }).trim();
 const names = (text, pattern) => new Set(Array.from(text.matchAll(pattern), m => m[1]));
 const tree = run('git', 'rev-parse', 'HEAD:' + mirror);
-assert.equal(tree, '179de57cc4e4937814fedbffc8f3140b5bb7afb3', 'Review the new Creator tree before updating the baseline');
+assert.equal(tree, '401b1932089d86662936cc9fe104224ce4d80336', 'Review the new Creator tree before updating the baseline');
 assert.equal(run('git', 'status', '--porcelain', '--', mirror), '', 'Uncommitted Creator changes');
 
 // Parse usage lines only. The explanatory sentence about two workflows is not a command.

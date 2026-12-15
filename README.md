@@ -105,6 +105,16 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 > The example connects to production. For an approved test site, use its administrator-provided address with `connect --base-url` and a separate private `--config` file outside the repo. Use that same file for every test command. Saved connections take precedence over `MAKUCUT_BASE_URL`.
 
+## Frame generation and version compatibility
+
+Platform `render-shot-frames` and `generate-shots` with `"mode":"frames_only"` require a signed quote for the selected shots. Check the installed CLI and the selected site's response. The command names alone do not establish support.
+
+- **New CLI, older service** — If the site rejects the selection or returns only a cost estimate, the CLI stops before generation. Never bypass the signature or use an estimate to submit a job.
+- **Older CLI, new service** — Upgrade Creator to a version that supports signed selection quotes before requesting platform frames.
+- **Both support selection quotes** — Review the pending shot IDs, image count and cost for one unit and one frame role (start or end). Ask for explicit approval. If the selection or revision changes, request a fresh quote and approval. Keep the signature private.
+
+For an eligible Local Worker, the user can explicitly choose `render-shot-frames --execution-mode local-worker` with one unit and one shot ID in the JSON `shotIds` array. Confirm any provider charges first. Never switch modes automatically or use an empty selection.
+
 ## Access, keys, and costs
 
 Makucut does not expose a standalone public API key. Agents use a **delegation token** (`mc_dlg_...`) issued by Studio:

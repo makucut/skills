@@ -557,11 +557,11 @@ export function createMakucutClient(options = {}) {
         idempotencyKey: true,
         body: withRevision(payload, revision),
       }),
-    generateShots: (workId, unitId, revision, payload) =>
+    generateShots: (workId, unitId, revision, payload, idempotencyKey = true) =>
       request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/generate`, {
         method: 'POST',
         revision,
-        idempotencyKey: true,
+        idempotencyKey,
         body: withRevision(payload, revision),
       }),
     generateAudio: (workId, revision, payload) =>

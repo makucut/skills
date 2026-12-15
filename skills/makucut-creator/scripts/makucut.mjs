@@ -438,7 +438,13 @@ async function main() {
       return;
     }
   } else if (WORKFLOW_COMMANDS.includes(command)) {
-    const payload = await readJsonPayload(flags, command === 'generate-ideas');
+    const frames = command === 'render-shot-frames';
+    if (frames && (flags['unit-id'] === true || flags.json === true || flags['json-file'] === true ||
+        (flags.json !== undefined && flags['json-file'] !== undefined) ||
+        ['shot-ids', 'shot-id', 'shotIds'].some(key => flags[key] !== undefined))) {
+      throw new Error('Provide a valid --unit-id and use one JSON object for shotIds.');
+    }
+    const payload = await readJsonPayload(flags, command === 'generate-ideas', frames ? parseTableJson : JSON.parse);
     if (command === 'generate-music' && typeof flags.file === 'string') payload.filePath = flags.file;
     const inlineLocalResult = typeof flags['local-result-file'] === 'string'
       ? JSON.parse(await readFile(flags['local-result-file'], 'utf8'))
@@ -454,7 +460,7 @@ async function main() {
       revision: parseRevision(flags),
       executionMode: flags['execution-mode'],
       creativeEngineMode: flags['creative-engine-mode'],
-      billingMode: payload.billingMode,
+      billingMode: payload?.billingMode,
       payload,
       localResult: inlineLocalResult,
       poll,
@@ -516,8 +522,14 @@ async function main() {
       result = await client.getPreviewManifest(requireFlag(flags, 'work-id', positionals[0]));
       break;
     case 'quote': {
-      const payload = await readJsonPayload(flags, true);
-      result = await client.quote(payload);
+      const payload = await readJsonPayload(flags, true, parseTableJson);
+      if (Object.hasOwn(payload, 'frameScope')) {
+        if (payload.capability !== 'shot_frame' || payload.mode !== 'platform' || !payload.frameScope?.unitId ||
+            !Number.isSafeInteger(payload.frameScope.revision)) throw new Error('Invalid platform frameScope.');
+        const { unitId, revision, scope, shotIds, frameRole } = payload.frameScope;
+        result = await client.workflows['render-shot-frames']({ workId: payload.workId, unitId, revision,
+          executionMode: 'platform', expectedCount: payload.count, payload: { scope, frameRole, ...(shotIds !== undefined && { shotIds }) } });
+      } else result = await client.quote(payload);
       break;
     }
     case 'asr-quota': {
@@ -758,8 +770,12 @@ async function main() {
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const unitId = requireFlag(flags, 'unit-id', positionals[1]);
       const revision = parseRevision(flags, true);
-      const payload = await readJsonPayload(flags, true);
-      result = await client.generateShots(workId, unitId, revision, payload);
+      const payload = await readJsonPayload(flags, true, parseTableJson);
+      if (payload.mode === 'frames_only') {
+        if (payload.billingMode && payload.billingMode !== 'platform') throw new Error('Use render-shot-frames for Local Worker.');
+        result = await client.workflows['render-shot-frames']({ workId, unitId, revision, rawJob: true,
+          executionMode: 'platform', payload: { frameRole: 'start', ...payload } });
+      } else result = await client.generateShots(workId, unitId, revision, payload);
       break;
     }
     case 'generate-audio': {
