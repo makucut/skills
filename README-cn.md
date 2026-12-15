@@ -105,6 +105,16 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 
 > 示例连接生产站。使用获准的测试站时，以管理员私下提供的地址运行 `connect --base-url`，用 `--config` 指定仓库外独立的私有配置文件。后续测试命令均指定同一文件。已保存的连接优先于 `MAKUCUT_BASE_URL`。
 
+## 镜帧生成与版本兼容性
+
+平台上的 `render-shot-frames` 和使用 `"mode":"frames_only"` 的 `generate-shots` 都需要针对所选镜头的签名报价。请核对安装的 CLI 和所选站点的实际响应。仅凭命令名称无法确认支持情况。
+
+- **新版 CLI 搭配旧服务** — 如果站点拒绝选镜请求或只返回估价，CLI 会在生成前停止。禁止绕过签名或拿估价提交任务。
+- **旧版 CLI 搭配新服务** — 先将 Creator 升级到支持选镜签名报价的版本，再请求平台生成镜帧。
+- **双方均支持选镜报价** — 每次只选一个单元的首帧或尾帧，核对待生成的镜头 ID、图片数量和费用，请用户明确同意。选镜或修订号变化后，须重新报价并确认。签名须保密。
+
+符合本机 Worker 使用条件时，用户可以明确选择 `render-shot-frames --execution-mode local-worker`，指定一个单元，并在 JSON 的 `shotIds` 数组中只填一个镜头 ID。先确认供应商可能收取的费用。禁止自动切换执行方式或传入空选列表。
+
 ## 访问权限、Key 与费用
 
 Makucut 没有单独的公开 API Key。Agent 使用 Studio 签发的**委托令牌**（`mc_dlg_...`）：
