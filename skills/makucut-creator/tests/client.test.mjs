@@ -827,6 +827,18 @@ const WORKFLOW_WORK = {
   assets: [{ id: 'ast_test', kind: 'character', files: [] }],
   units: [{ id: 'uni_test', shots: [{ id: 'sht_test', referenceFrame: { startFrame: null, endFrame: null } }] }],
 };
+function mockFrameQuote(body, work) {
+  const { unitId, revision, scope, frameRole, shotIds } = body.frameScope;
+  const targets = work.units.find(u => u.id === unitId).shots.filter(s => shotIds.includes(s.id))
+    .map(s => [s.id, s.inputHash, false]);
+  const frameScopeHash = createHash('sha256').update(JSON.stringify({
+    frameRole, revision, scope, targets, unitId, workId: body.workId,
+  })).digest('hex');
+  return { body: { quote: { capability: 'shot_frame', mode: 'platform', count: body.count,
+    quoteId: 'qte_mock', signature: 'fake-signature', frameScopeHash, finalCredits: body.count * 4,
+    expiresAt: '2099-01-01T00:00:00Z' } } };
+}
+
 const WORKFLOW_PATH = '/api/v1/works/wrk_test';
 
 test('all eight workflows use their platform or delivery endpoints', async () => {
@@ -846,6 +858,7 @@ test('all eight workflows use their platform or delivery endpoints', async () =>
     if (req.method === 'GET' && req.url.startsWith('/api/v1/jobs/')) {
       return { body: { job: { status: 'succeeded', id: req.url.split('/').at(-1) } } };
     }
+    if (req.url === '/api/v1/billing/quote') return mockFrameQuote(payload, WORKFLOW_WORK);
     const [path, fields] = expected[posts.length];
     assert.equal(req.url, path);
     assert.ok(req.headers['idempotency-key']);
@@ -862,7 +875,9 @@ test('all eight workflows use their platform or delivery endpoints', async () =>
     await workflows['generate-subtitles']({ ...input, payload: { source: 'voice' } });
     await workflows['generate-music'](input);
     await workflows['split-shots']({ ...input, unitId: 'uni_test' });
-    await workflows['render-shot-frames']({ ...input, payload: { frameRole: 'start' } });
+    const frames = { ...input, unitId: 'uni_test', revision: 2 };
+    const preview = await workflows['render-shot-frames']({ ...frames, confirmPlatform: false, payload: { frameRole: 'start' } });
+    await workflows['render-shot-frames']({ ...frames, payload: { frameRole: 'start', quote: preview.quote } });
     const delivery = await workflows['deliver-work'](input);
     assert.equal(delivery.executionMode, 'direct');
     assert.equal(delivery.platformCreditsEstimated, 0);
@@ -1147,6 +1162,105 @@ test('MV CLI rejects duplicate JSON keys before any request and keeps independen
           assert.deepEqual(calls, []);
         }
       }
+    }
+  });
+});
+
+for (const executionMode of ['platform', 'local-worker']) {
+  for (const entry of ['workflow', 'CLI']) {
+    test(`frame selection is checked before any submission via ${entry} (${executionMode})`, async () => {
+      const ids = ['sht_one', 'sht_two', 'sht_three'];
+      const work = { revision: 2, units: [
+        { id: 'uni_test', shots: ids.map(id => ({ id })) },
+        { id: 'uni_other', shots: [{ id: 'sht_other' }] },
+      ] };
+      const writes = [];
+      await withWorkflowServer((req, body) => {
+        if (req.method === 'GET' && req.url === WORKFLOW_PATH) return { body: { work } };
+        if (req.url === '/api/v1/membership/me') return { body: {
+          membership: { plan: 'creator', isMember: true, status: 'active', entitlements: { workerConcurrency: 1 } },
+          localWorkerAccess: { eligible: true }, features: { localWorkerEnabled: true },
+        } };
+        if (req.url === '/api/v1/agent/manifest') return { body: {} };
+        if (req.url === '/api/v1/billing/quote') return mockFrameQuote(body, work);
+        writes.push([req.url, body]);
+        return { body: { job: { id: 'job_mock', status: 'succeeded' } } };
+      }, async ({ workflows }, baseUrl) => {
+        const run = async (selection, unitId = 'uni_test') => {
+          const payload = { frameRole: 'start', confirmPlatform: true, ...selection };
+          if (entry === 'workflow') return workflows['render-shot-frames']({
+            executionMode, workId: 'wrk_test', unitId, revision: 2, payload,
+          });
+          return execFileAsync(process.execPath, [
+            join(SKILL_ROOT, 'scripts/makucut.mjs'), 'render-shot-frames', '--work-id', 'wrk_test',
+            '--unit-id', unitId, '--revision', '2', '--execution-mode', executionMode, '--json', JSON.stringify(payload),
+          ], { env: { XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: baseUrl, MAKUCUT_TOKEN: 'mc_dlg_test' } });
+        };
+        for (const shotIds of [[], null, ids[0], {}, [''], [ids[0], 2], [ids[0], ids[0]],
+          [ids[0], 'sht_missing'], [ids[0], 'sht_other']]) {
+          await assert.rejects(run({ shotIds }), /shotIds/);
+          assert.deepEqual(writes, []);
+        }
+        await assert.rejects(run({ shotId: ids[0] }), /shotIds/);
+        await assert.rejects(run({ frameRole: '' }), /frameRole/);
+        await assert.rejects(run({}, ''), /unitId|unit-id/);
+        assert.deepEqual(writes, []);
+        for (const selection of [{}, { scope: 'all' }, { shotIds: ids }, { shotIds: [ids[1]] }]) {
+          const platform = executionMode === 'platform';
+          if (platform) {
+            const preview = await run({ ...selection, confirmPlatform: false });
+            const { quote } = entry === 'CLI' ? JSON.parse(preview.stdout) : preview;
+            assert.equal(quote.count, selection.shotIds?.length ?? 3);
+            await run({ ...selection, quote });
+          } else await run(selection);
+          const endpoint = WORKFLOW_PATH + (platform ? '/units/uni_test/shots/generate' : '/local-worker-jobs');
+          assert.ok(writes.every(([url]) => url === endpoint));
+          assert.deepEqual(writes.flatMap(([, body]) => platform ? body.shotIds : [body.payload.shotId]),
+            selection.shotIds ?? ids);
+          writes.length = 0;
+        }
+      });
+    });
+  }
+}
+
+test('platform frames require a live, scoped confirmation and never retry conflicts', async () => {
+  const work = { revision: 7, units: [{ id: 'uni_window03', shots: [
+    { id: 'sht_rain0001', inputHash: 'a' }, { id: 'sht_rain0002', inputHash: 'b' },
+  ] }] };
+  const frameScope = { revision: 7, unitId: 'uni_window03', scope: 'missing', shotIds: ['sht_rain0002'], frameRole: 'end' };
+  const workId = 'wrk_rain0003';
+  const calls = [];
+  let failure;
+  await withWorkflowServer((req, body) => {
+    calls.push([req.method, req.url, body, req.headers['idempotency-key']]);
+    if (req.method === 'GET') return { body: { work } };
+    if (req.url === '/api/v1/billing/quote') return mockFrameQuote(body, work);
+    if (failure) return { status: failure === 'QUOTE_INVALID' ? 400 : 409, body: { error: { code: failure, message: failure } } };
+    return { body: { job: { id: 'job_mock', status: 'succeeded' } } };
+  }, async ({ workflows }) => {
+    const run = payload => workflows['render-shot-frames']({ workId, unitId: frameScope.unitId, revision: 7,
+      executionMode: 'platform', payload: { shotIds: frameScope.shotIds, frameRole: 'end', ...payload } });
+    const preview = await run({});
+    assert.equal(preview.finalCredits, 4);
+    assert.deepEqual(calls.at(-1)[2], { workId, frameScope, capability: 'shot_frame', mode: 'platform', count: 1 });
+    const { quote } = preview;
+    calls.length = 0;
+    const confirmed = { quote, confirmPlatform: true };
+    for (const patch of [{ shotIds: ['sht_rain0001'] }, { frameRole: 'start' }, { quote: undefined },
+      { quote: { ...quote, signature: '' } }, { quote: { ...quote, frameScopeHash: undefined } },
+      { quote: { ...quote, expiresAt: '2001-01-01T00:00:00Z' } }]) {
+      await assert.rejects(run({ ...confirmed, ...patch }), /QUOTE_INVALID/);
+    }
+    work.units[0].shots[1].referenceFrame = { endFrame: { fileId: 'cached' } };
+    assert.equal((await run({})).count, 0);
+    delete work.units[0].shots[1].referenceFrame;
+    assert.equal(calls.filter(c => c[0] === 'POST').length, 0);
+    for (failure of ['QUOTE_INVALID', 'REVISION_CONFLICT', 'IDEMPOTENCY_CONFLICT']) {
+      calls.length = 0;
+      await assert.rejects(run(confirmed), { code: failure });
+      assert.equal(calls.filter(c => c[0] === 'POST').length, 1);
+      if (failure === 'REVISION_CONFLICT') assert.equal(calls.at(-1)[0], 'GET');
     }
   });
 });

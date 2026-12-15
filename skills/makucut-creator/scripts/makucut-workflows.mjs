@@ -62,6 +62,8 @@ function requireList(value, label) {
 }
 
 export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
+  // MCP passes only the signed reference. Never recover it across client sessions.
+  let lastFrameQuote;
   async function resolveMode(input, command) {
     const mode = input.executionMode ?? (input.billingMode === 'byok' ? 'local-worker' : 'auto');
     if (!WORKFLOW_MODES.has(mode)) throw new Error('executionMode must be auto, platform, or local-worker.');
@@ -284,24 +286,85 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
       const units = work.units.filter((unit) => !unitId || unit.id === unitId);
       if (unitId && units.length === 0) throw new Error('The selected unit does not exist.');
       const jobs = [];
-      const roles = payload.frameRole ? [payload.frameRole] : ['start', 'end'];
+      const selected = payload.shotIds && new Set(payload.shotIds);
+      if (selected) {
+        // Validate every target across units before submitting the first job.
+        const remaining = new Set(selected);
+        for (const unit of units) {
+          for (const shot of unit.shots) {
+            if (selected.has(shot.id) && !remaining.delete(shot.id)) throw new Error('Ambiguous shotIds.');
+          }
+        }
+        if (remaining.size) throw new Error('Unknown shotIds in the selected units.');
+      }
+      const roles = payload.frameRole !== undefined ? [payload.frameRole] : ['start', 'end'];
       if (roles.some((role) => role !== 'start' && role !== 'end')) throw new Error('frameRole must be start or end.');
+      if (mode === 'platform') {
+        if (units.length !== 1 || roles.length !== 1) throw new Error('Choose one unitId and one frameRole per platform confirmation.');
+        const unit = units[0];
+        const frameRole = roles[0];
+        const scope = payload.scope ?? 'missing';
+        if (!['missing', 'stale_and_missing', 'all'].includes(scope)) throw new Error('Invalid frame scope.');
+        if (work.revision !== revision) throw new Error('REVISION_CONFLICT: review the current work and confirm again.');
+        const shots = unit.shots.filter(s => !selected || selected.has(s.id));
+        const targets = shots.map(s => {
+          const media = s.referenceFrame?.[frameRole === 'start' ? 'startFrame' : 'endFrame'];
+          const ready = frameRole === 'start' && s.renderedInputHash != null && s.renderedInputHash === s.inputHash && !s.stale;
+          return [s.id, s.inputHash, Boolean(media && (scope === 'missing' || (scope === 'stale_and_missing' && ready)))];
+        });
+        const shotIds = shots.map(s => s.id);
+        const pending = targets.filter(t => !t[2]).map(t => t[0]);
+        const count = pending.length;
+        if (!count) return wrapped(mode, { status: 'nothing_to_generate', count, jobs: [] }, 0);
+        const frameScope = { revision, unitId: unit.id, scope, shotIds, frameRole };
+        // Match the server's canonical key order. Only the server verifies the HMAC.
+        const hash = createHash('sha256').update(JSON.stringify({
+          frameRole, revision, scope, targets, unitId: unit.id, workId,
+        })).digest('hex');
+        const confirmed = input.confirmPlatform === true;
+        if (!confirmed && input.expectedCount !== undefined && input.expectedCount !== count) {
+          throw new Error('Review the uncached frame count before quoting.');
+        }
+        const response = confirmed ? null : await client.quote({ workId, capability: 'shot_frame', mode, count, frameScope })
+          .catch(async error => {
+            if (error.code === 'REVISION_CONFLICT') await getWork(workId);
+            throw error;
+          });
+        const ref = payload.quotes?.[unit.id]?.[frameRole];
+        const known = lastFrameQuote && ref?.quoteId === lastFrameQuote.quoteId &&
+          ref.signature === lastFrameQuote.signature ? lastFrameQuote : undefined;
+        const quote = confirmed ? payload.quote ?? (ref?.frameScopeHash ? ref : known) : response.quote;
+        if (!quote || quote.frameScopeHash !== hash || quote.mode !== mode || quote.capability !== 'shot_frame' ||
+            quote.count !== count || !Number.isSafeInteger(quote.finalCredits) || quote.finalCredits < 0 ||
+            typeof quote.quoteId !== 'string' || !quote.quoteId.trim() || typeof quote.signature !== 'string' ||
+            !quote.signature.trim() || !(Date.parse(quote.expiresAt) > Date.now())) {
+          throw new Error('QUOTE_INVALID: request a new frame quote and confirm it.');
+        }
+        if (!confirmed) lastFrameQuote = { ...quote };
+        if (!confirmed) return wrapped(mode, { ...response, status: 'needs_platform_confirmation', workId,
+          frameScope, pending, count, finalCredits: quote.finalCredits }, quote.finalCredits);
+        if (input.revision === undefined) throw new Error('Provide the confirmed revision.');
+        const key = 'frames_' + createHash('sha256').update(JSON.stringify([quote.quoteId, hash])).digest('hex');
+        let queued;
+        try {
+          queued = await client.generateShots(workId, unit.id, revision, {
+            mode: 'frames_only', frameRole, shotIds, scope, billingMode: mode,
+            quote: { quoteId: quote.quoteId, signature: quote.signature },
+            ...(payload.instruction ? { instruction: payload.instruction } : {}),
+          }, key);
+        } catch (error) {
+          if (error.code === 'REVISION_CONFLICT') await getWork(workId);
+          throw error;
+        }
+        if (input.rawJob) return queued;
+        const outcome = await finishJob(queued, input);
+        if (outcome.status === 'succeeded') revision = (await getWork(workId)).revision;
+        return wrapped(mode, { jobs: [outcome], revision, replayed: queued.replayed }, outcome.platformCreditsEstimated);
+      }
       for (const unit of units) {
-        const shots = unit.shots.filter((shot) => !payload.shotIds?.length || payload.shotIds.includes(shot.id));
+        const shots = unit.shots.filter((shot) => !selected || selected.has(shot.id));
         if (!shots.length) continue;
         for (const role of roles) {
-          if (mode === 'platform') {
-            const quote = payload.quotes?.[unit.id]?.[role];
-            const queued = await client.generateShots(workId, unit.id, revision, {
-              mode: 'frames_only', frameRole: role, shotIds: shots.map((shot) => shot.id),
-              scope: payload.scope, quote, billingMode: 'platform',
-            });
-            const outcome = await finishJob(queued, input);
-            jobs.push(outcome);
-            if (outcome.status !== 'succeeded') return wrapped(mode, { jobs }, estimate(...jobs.map((job) => job.platformCreditsEstimated)));
-            revision = (await getWork(workId)).revision;
-            continue;
-          }
           for (const shot of shots) {
             const media = shot.referenceFrame?.[role === 'start' ? 'startFrame' : 'endFrame'];
             if (media && payload.scope !== 'all' && !(payload.scope === 'stale_and_missing' && shot.stale)) continue;
@@ -336,6 +399,21 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
   };
 
   return Object.freeze(Object.fromEntries(WORKFLOW_COMMANDS.map((command) => [command, async (options = {}) => {
+    if (command === 'render-shot-frames') {
+      if (options.unitId !== undefined) nonempty(options.unitId, 'unitId');
+      const data = options.payload;
+      if (data !== undefined && (!data || typeof data !== 'object' || Array.isArray(data))) {
+        throw new Error('Provide an object with optional shotIds.');
+      }
+      if (data && ['shotId', 'unitId', 'unitIds'].some(key => Object.hasOwn(data, key))) {
+        throw new Error('Use the unitId option and payload.shotIds for frame selection.');
+      }
+      if (data && Object.hasOwn(data, 'shotIds')) {
+        const ids = requireList(data.shotIds, 'shotIds');
+        for (const id of ids) nonempty(id, 'shotIds');
+        if (new Set(ids).size !== ids.length) throw new Error('Duplicate shotIds.');
+      }
+    }
     const { confirmPlatform, requestId, ...payload } = options.payload ?? {};
     const input = { ...options, payload, requestId: options.requestId ?? requestId };
     assertNoInlineMedia(input.payload);
@@ -362,7 +440,8 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
     }
     const direct = fileOnly || delivery || manualAssets || manualScript || returned;
     const account = direct ? { mode: 'local-worker' } : await resolveMode(input, command);
-    if (account.mode === 'platform' && (options.confirmPlatform ?? confirmPlatform) !== true) {
+    if (command === 'render-shot-frames') input.confirmPlatform = options.confirmPlatform ?? confirmPlatform;
+    else if (account.mode === 'platform' && (options.confirmPlatform ?? confirmPlatform) !== true) {
       return wrapped('platform', { status: 'needs_platform_confirmation', command }, null);
     }
     if (account.mode === 'local-worker' && !direct && input.workId) {
