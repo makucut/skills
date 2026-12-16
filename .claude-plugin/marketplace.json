@@ -1,0 +1,15 @@
+{
+  "name": "makucut-skills",
+  "description": "Claude Code skills for creating and reviewing Makucut projects.",
+  "owner": {
+    "name": "Makucut",
+    "url": "https://github.com/makucut"
+  },
+  "plugins": [
+    {
+      "name": "makucut",
+      "source": "./",
+      "description": "Agent guidance for Makucut Creator workflows, Studio collaboration, and Local Worker tasks."
+    }
+  ]
+}
