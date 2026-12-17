@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { runSrt } from './makucut-srt.mjs';
+import { compareCard } from './makucut-compare.mjs';
+import { commandHelp } from './makucut-help.mjs';
 import process from 'node:process';
 import { createMakucutClient, DEFAULT_BASE_URL, MakucutApiError } from './makucut-client.mjs';
 import { TRANSFER_COMMANDS, runTransfer } from './makucut-transfer.mjs';
@@ -10,6 +13,7 @@ import { loadCreatorConfig, saveCreatorConfig } from './makucut-config.mjs';
 const USAGE = `Makucut Creator CLI (zero-dependency Node ESM)
 
 Connection:
+  connection-status [--config <path>]                 Check the saved connection without changing it
   connect --base-url <url>                             Save connection and prompt for a delegation token
   connect --base-url <url> --token-stdin               Read the token from stdin (for scripted setup)
   connect --base-url <url> --config <path>             Use a private config file outside the default path
@@ -21,11 +25,16 @@ Environment:
 
 Usage:
   node "\${SKILL_DIR}/scripts/makucut.mjs" <command> [options]
+  node "\${SKILL_DIR}/scripts/makucut.mjs" <command> --help   Offline help, no connection required
 
 Discovery & Account:
   manifest                                             GET /api/v1/agent/manifest
   whoami                                               GET /api/v1/me
   presets                                              GET /api/v1/presets
+  preflight-srt --work-id <id> --file <input.srt>
+  save-srt --work-id <id> --file <input.srt> --revision <n> --digest <sha256> --save-draft
+  export-srt --work-id <id> --out <new.srt>
+  compare-card --work-id <id> --card-id <id> --version <n> --scope work|unit|shot [--unit-id <id>] [--shot-id <id>]
   mv-presets [--locale zh-CN|en]
   export-table --work-id <id> --scope outline|units|shots
   complete-shots --work-id <id> [--unit-id <id>] --json-file <request-or-empty-table-rows>
@@ -56,9 +65,13 @@ Mode A — Direct Upload & Editing (0 Credits):
   upsert-shot --work-id <id> --unit-id <id> [--shot-id <id>] --revision <n> --json '{}'
   delete-shot --work-id <id> --unit-id <id> --shot-id <id> --revision <n>
   reorder-shots --work-id <id> --unit-id <id> --revision <n> --json '{"shotIds":["<id>", "..."]}'
-  upload-shot --work-id <id> --unit-id <id> --shot-id <id> --file <path> [--slot referenceFrame|videoClip] [--revision <n>]
+  upload-shot --work-id <id> --unit-id <id> --shot-id <id> --file <path> [--slot referenceFrame|endFrame|videoClip] [--revision <n>]
   create-asset --work-id <id> --revision <n> --json '{}'
   upload-asset --work-id <id> --asset-id <id> --file <path> [--role <role> | --view <view>] [--kind <kind>] [--revision <n>] [--replace-file-id <id>]
+  upload-recording --work-id <id> --type song|instrumental --file <path> --revision <n> --idempotency-key <key>
+  list-recordings --work-id <id>
+  preview-recording --work-id <id> --candidate-id <id> --file-id <id> --out <new-file>
+  adopt-recording --work-id <id> --candidate-id <id> --file-id <id> --revision <n> --idempotency-key <key> --confirm (instrumental clears subtitles)
   upload-audio --work-id <id> --kind voice|bgm --file <path> [--revision <n>]
   export-video-pack --work-id <id> [--revision <n>] [--json '{}']
   submit-candidate --work-id <id> --revision <n> [--json '{}']
@@ -74,6 +87,17 @@ Draft transfer (0 credits):
   MAKUCUT_SOURCE_TOKEN / MAKUCUT_TARGET_TOKEN  Delegation tokens for each site
   MAKUCUT_SOURCE_BASIC_AUTH / MAKUCUT_TARGET_BASIC_AUTH  Optional outer gateway credentials
 
+MV (mv_song_v1):
+    Upload the song with upload-audio --kind voice. Save lyrics in audioMaster.subtitles.scriptText
+    and timed cues in milliseconds, then patch-work with treatment.kind=mv and treatment.sections.
+    Check state before upsert-unit. Outline text alone cannot unlock units.
+    For framePrompts set motionType=static or motionType=action with action and an endFrame prompt.
+    Upload first and last images separately with --slot referenceFrame and --slot endFrame.
+    generate-music defaults to BGM. Only after quote and approval, use --execution-mode platform
+    with --json '{"kind":"song","musicStylePrompt":"Indie rock","confirmPlatform":true}' for a new song.
+    Raw generate-audio kind=song also requires confirmPlatform=true in JSON after cost approval.
+    Reuse saved lyrics and poll the original job. Never retry an uncertain submission.
+
 Creation workflows:
   generate-outline --work-id <id> --json '{"instruction":"..."}'
   build-assets --work-id <id> --json '{"assets":[{"kind":"character","name":"..."}]}'
@@ -81,7 +105,7 @@ Creation workflows:
   split-shots --work-id <id> [--unit-id <id>] [--json '{}']
   render-shot-frames --work-id <id> [--unit-id <id>] [--json '{}']
   deliver-work --work-id <id> [--json '{"submitCandidate":false}']
-  generate-ideas and generate-subtitles also use the workflow client.
+    The workflow client also handles generate-ideas and generate-subtitles.
   --execution-mode auto|local-worker|platform (default auto)
   --creative-engine-mode basic|platform_engine (basic available)
   --local-result-file <path>  JSON from your own model for a basic text step
@@ -95,7 +119,7 @@ Platform generation & job commands:
   generate-assets --work-id <id> --revision <n> [--json '{"scope":"missing"}']
   generate-shots --work-id <id> --unit-id <id> --revision <n> --json '{"mode":"storyboard_only|frames_only","scope":"missing"}'
     Platform mode: run storyboard_only first, then frames_only. storyboard_and_frames is BYOK-only.
-  generate-audio --work-id <id> --revision <n> --json '{"kind":"voice|bgm","prompt":"..."}'
+  generate-audio --work-id <id> --revision <n> --json '{"kind":"voice|bgm|song","prompt":"..."}'
     Timed voice JSON: {"kind":"voice","includeSubtitles":true,"scriptText":"..."}
   get-job --job-id <id>
   wait-job --job-id <id> [--interval-ms <ms>] [--timeout-ms <ms>]
@@ -109,8 +133,16 @@ Payload & Output options:
   --select <dot.path>   Extract a single nested field (e.g. --select work.revision)
 `;
 
+// Only two-space command rows are invocations. Keep overview and detail syntax in sync.
+const commands = new Map();
+for (const [line, name] of USAGE.matchAll(/^  ([a-z][a-z-]+)\b.*$/gm)) {
+  if (name === 'node') continue;
+  if (!commands.has(name)) commands.set(name, []);
+  commands.get(name).push(line);
+}
+
 /**
- * Parses CLI flags into `{ flags, positionals }`.
+ * Parses CLI flags into `{ flags, positionals, unitIdCount }`.
  * @param {string[]} argv
  */
 function parseArgs(argv) {
@@ -118,6 +150,7 @@ function parseArgs(argv) {
   const flags = {};
   /** @type {string[]} */
   const positionals = [];
+  let unitIdCount = 0;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -126,6 +159,7 @@ function parseArgs(argv) {
       break;
     }
     if (arg.startsWith('--')) {
+      if (arg === '--unit-id' || arg.startsWith('--unit-id=')) unitIdCount++;
       const eqIdx = arg.indexOf('=');
       if (eqIdx !== -1) {
         flags[arg.slice(2, eqIdx)] = arg.slice(eqIdx + 1);
@@ -146,7 +180,7 @@ function parseArgs(argv) {
     }
   }
 
-  return { flags, positionals };
+  return { flags, positionals, unitIdCount };
 }
 
 /**
@@ -355,6 +389,47 @@ async function promptHiddenToken(output = process.stdout) {
   });
 }
 
+async function connectionStatus(flags) {
+  const hints = {
+    connected: 'No recovery needed.',
+    missing_config: 'Check the saved site and use connect privately in your terminal.',
+    unreachable: 'Check the site origin and network before checking again.',
+    gateway_blocked: 'Verify gateway access privately with the site operator.',
+    unknown: 'Check the site and delegation in Studio. Reconnect privately or reissue if necessary.',
+  };
+  let origin = null;
+  let hasToken = false;
+  const report = status => ({ status, hasToken, origin, recovery: hints[status] });
+  let config;
+  try {
+    config = await loadCreatorConfig(typeof flags.config === 'string' ? { configPath: flags.config } : {});
+    hasToken = Boolean(config.token);
+    origin = normalizeBaseUrl(config.baseUrl);
+  } catch {
+    return report('missing_config');
+  }
+  if (!hasToken) return report('missing_config');
+
+  // Reuse the normal authentication headers. Never echo a body, challenge, or transport error.
+  let gateway = false;
+  const client = createMakucutClient({
+    ...config, baseUrl: origin,
+    fetchImpl: async (url, init) => {
+      const response = await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      gateway = response.status === 401 && /^Basic(?:\s|$)/i.test(response.headers.get('www-authenticate') ?? '');
+      return response;
+    },
+  });
+  try {
+    const me = await client.whoami();
+    return report(me?.authenticated === true && typeof me.user?.id === 'string' && me.user.id.trim()
+      ? 'connected' : 'unknown');
+  } catch (error) {
+    if (gateway) return report('gateway_blocked');
+    return report(error?.name === 'MakucutTransportError' ? 'unreachable' : 'unknown');
+  }
+}
+
 async function connectCommand(flags) {
   const configured = await loadCreatorConfig({
     ...(typeof flags.config === 'string' ? { configPath: flags.config } : {}),
@@ -386,31 +461,56 @@ async function connectCommand(flags) {
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const { flags, positionals } = parseArgs(rest);
+const { flags, positionals, unitIdCount } = parseArgs(rest);
 const machineOutput = flags.output === 'json';
-const writeJson = (value) => process.stdout.write(JSON.stringify(value) + '\n');
+let songSubmission = false;
+function writeJson(value) {
+  // A fresh invocation creates a new idempotency key. Do not advise replaying a paid song.
+  if (songSubmission && value.error && !value.needsReconcile) value.error.retryPolicy = 'none';
+  process.stdout.write(JSON.stringify(value) + '\n');
+}
 
 async function main() {
 
-  if (!command || command === '--help' || command === '-h' || command === 'help') {
-    process.stdout.write(USAGE);
-    return;
-  }
-
-  if (flags.help) {
-    if (machineOutput) writeJson({ ok: true, command: 'help', data: USAGE });
-    else process.stdout.write(USAGE);
+  const overview = !command || command === '--help' || command === '-h';
+  const name = overview ? undefined : command === 'help' ? positionals[0] : command;
+  const wantsHelp = overview || command === 'help' || Object.hasOwn(flags, 'help') || rest.includes('-h');
+  if (wantsHelp || !commands.has(command)) {
+    const data = name ? commandHelp(name, commands.get(name)) : USAGE;
+    if (!data) {
+      const message = '本版不支持该命令。请用 --help 查看可用命令，核对拼写和客户端版本。';
+      if (machineOutput) {
+        const output = failureOutput('help', new Error());
+        writeJson({ ...output, error: { ...output.error, code: 'UNKNOWN_COMMAND', message } });
+      } else process.stderr.write(message + '\n');
+      process.exitCode = 1;
+      return;
+    }
+    if (machineOutput) writeJson({ ok: true, command: 'help', data });
+    else process.stdout.write(data);
     return;
   }
   if (flags.output !== undefined && !machineOutput) throw new Error('Use --output json.');
 
   let result;
 
-  if (command === 'connect') {
-    result = await connectCommand(flags);
+  if (command === 'connect' || command === 'connection-status') {
+    result = command === 'connect' ? await connectCommand(flags) : await connectionStatus(flags);
     if (machineOutput) writeJson(successOutput(command, result, result, flags));
     else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
+  }
+
+  if (command === 'split-shots' && unitIdCount > 0) {
+    const id = flags['unit-id'];
+    if (unitIdCount !== 1 || typeof id !== 'string' || !id.trim()) {
+      const message = '--unit-id 需要且只能传一个非空单元 ID。';
+      if (!machineOutput) throw new Error(message);
+      const output = failureOutput(command, new Error());
+      writeJson({ ...output, error: { ...output.error, message, fieldPath: 'unitId' } });
+      process.exitCode = 1;
+      return;
+    }
   }
 
   const configured = await loadCreatorConfig({
@@ -446,6 +546,7 @@ async function main() {
     }
     const payload = await readJsonPayload(flags, command === 'generate-ideas', frames ? parseTableJson : JSON.parse);
     if (command === 'generate-music' && typeof flags.file === 'string') payload.filePath = flags.file;
+    songSubmission = command === 'generate-music' && payload.kind === 'song' && payload.filePath === undefined;
     const inlineLocalResult = typeof flags['local-result-file'] === 'string'
       ? JSON.parse(await readFile(flags['local-result-file'], 'utf8'))
       : undefined;
@@ -471,6 +572,18 @@ async function main() {
       break;
     case 'whoami':
       result = await client.whoami();
+      break;
+    case 'preflight-srt':
+    case 'save-srt':
+    case 'export-srt':
+      result = await runSrt(client,command,requireFlag(flags,'work-id'),command==='export-srt'
+        ? {out:requireFlag(flags,'out')}
+        : {file:requireFlag(flags,'file'),...(command==='save-srt' && {
+          revision:parseRevision(flags,true),digest:requireFlag(flags,'digest'),saveDraft:flags['save-draft'],
+        })});
+      break;
+    case 'compare-card':
+      result = await compareCard(client, flags);
       break;
     case 'mv-presets':
       result = await client.getMvPresets(flags.locale ?? 'zh-CN');
@@ -694,7 +807,32 @@ async function main() {
       });
       break;
     }
+    case 'list-recordings':
+      result = await client.listRecordings(requireFlag(flags, 'work-id'));
+      break;
+    case 'upload-recording':
+      result = await client.uploadRecording(requireFlag(flags, 'work-id'), requireFlag(flags, 'file'), {
+        type: requireFlag(flags, 'type'), revision: parseRevision(flags, true),
+        idempotencyKey: requireFlag(flags, 'idempotency-key'),
+      });
+      break;
+    case 'preview-recording':
+    case 'adopt-recording': {
+      const workId = requireFlag(flags, 'work-id');
+      const selection = { candidateId: requireFlag(flags, 'candidate-id'), fileId: requireFlag(flags, 'file-id') };
+      if (command === 'preview-recording') {
+        const out = requireFlag(flags, 'out');
+        const { bytes, ...info } = await client.previewRecording(workId, selection);
+        await writeFile(out, bytes, { flag: 'wx', mode: 0o600 });
+        result = { ...info, out };
+      } else {
+        result = await client.adoptRecording(workId, { ...selection, revision: parseRevision(flags, true),
+          idempotencyKey: requireFlag(flags, 'idempotency-key'), confirm: flags.confirm === true });
+      }
+      break;
+    }
     case 'upload-audio': {
+      if ('disposition' in flags || 'type' in flags) throw new Error('Use upload-recording for candidates.');
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const kind = requireFlag(flags, 'kind');
       const filePath = requireFlag(flags, 'file');
@@ -782,6 +920,10 @@ async function main() {
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const revision = parseRevision(flags, true);
       const payload = await readJsonPayload(flags, true);
+      songSubmission = payload.kind === 'song';
+      if (songSubmission && flags['execution-mode'] !== undefined && flags['execution-mode'] !== 'platform') {
+        throw new Error('For a local song use upload-audio --kind voice.');
+      }
       result = await client.generateAudio(workId, revision, payload);
       break;
     }

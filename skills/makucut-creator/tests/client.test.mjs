@@ -361,6 +361,8 @@ test('uploadShotMedia uploads multipart FormData from a real temp PNG file', asy
 
     const fd = calls[0].init.body;
     assert.equal(fd.get('slot'), 'referenceFrame');
+    await client.uploadShotMedia('wrk_test', 'uni_test', 'sht_test', pngPath, { revision: 6, slot: 'endFrame' });
+    assert.equal(calls[1].init.body.get('slot'), 'endFrame');
     assert.equal(fd.get('revision'), '5');
     const uploadedFile = fd.get('file');
     assert.ok(uploadedFile instanceof Blob, 'expected file field to be a Blob/File');
@@ -683,6 +685,11 @@ test('uploadAudioFile auto-fetches revision when omitted and exportVideoPack hit
     assert.equal(calls[2].url, 'http://127.0.0.1:5206/api/v1/works/wrk_01JFK8X2M9Q4R7T2/export/video-pack');
     assert.equal(calls[2].init.headers.get('if-match'), '"12"');
     assert.ok(calls[2].init.headers.get('idempotency-key'));
+    await client.workflows['generate-music']({
+      workId: 'wrk_test', revision: 12, payload: { filePath: wavPath, kind: 'song' },
+    });
+    assert.equal(calls.length, 4);
+    assert.equal(calls[3].init.body.get('kind'), 'voice');
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
@@ -692,6 +699,9 @@ test('CLI supports --help, update-sharing shortcut flags, and --quiet / --select
   const cliPath = join(SKILL_ROOT, 'scripts', 'makucut.mjs');
   const { stdout } = await execFileAsync(process.execPath, [cliPath, '--help']);
   assert.match(stdout, /export-video-pack/);
+  for (const term of ['--kind voice', 'treatment.sections', 'motionType', '--slot endFrame', 'musicStylePrompt']) {
+    assert.ok(stdout.includes(term), term);
+  }
   assert.match(stdout, /--visibility/);
   assert.match(stdout, /--quiet/);
   assert.match(stdout, /--select/);
@@ -840,6 +850,98 @@ function mockFrameQuote(body, work) {
 }
 
 const WORKFLOW_PATH = '/api/v1/works/wrk_test';
+
+test('raw song CLI requires boolean consent and never resubmits after failure', async (t) => {
+  const posts = [];
+  let uploads = 0;
+  let failure;
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks).toString();
+    if (req.url === WORKFLOW_PATH + '/audio/upload') {
+      uploads++;
+      assert.match(body, /name="kind"\r\n\r\nvoice/);
+      res.end(JSON.stringify({ revision: 3 }));
+      return;
+    }
+    assert.equal(req.url, WORKFLOW_PATH + '/audio/generate');
+    assert.equal(req.method, 'POST');
+    assert.ok(req.headers['idempotency-key']);
+    posts.push(JSON.parse(body));
+    if (failure === 'disconnect') return res.destroy();
+    if (failure) {
+      res.writeHead(504);
+      res.end(JSON.stringify({ error: { code: 'UPSTREAM_TIMEOUT', message: 'Timeout' } }));
+      return;
+    }
+    res.writeHead(202);
+    res.end(JSON.stringify({ job: { id: 'job_fixture_song', status: 'queued' } }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const run = async (command, payload, ...args) => {
+    const result = await execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'), command, '--work-id', 'wrk_test', '--revision', '2',
+      '--output', 'json', '--json', JSON.stringify(payload), ...args,
+    ], { env: { XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: 'http://127.0.0.1:' + server.address().port,
+      MAKUCUT_TOKEN: 'mc_dlg_test' } }).catch(error => error);
+    return JSON.parse(result.stdout);
+  };
+  const song = { kind: 'song', lyrics: 'Night', musicStylePrompt: 'Indie rock' };
+  for (const confirmPlatform of [undefined, false, 'true', 1, null]) {
+    const result = await run('generate-audio', { ...song, confirmPlatform });
+    assert.equal(posts.length, 0);
+    assert.equal(result.data.status, 'needs_platform_confirmation');
+    assert.equal(result.job, null);
+  }
+  const paid = { ...song, billingMode: 'platform', quote: { quoteId: 'qte_fixture01', signature: 'fixture' } };
+  await run('generate-audio', paid);
+  await run('generate-audio', { ...song, billingMode: 'byok', confirmPlatform: true });
+  await run('generate-audio', { ...paid, confirmPlatform: true }, '--execution-mode', 'local-worker');
+  assert.equal(posts.length, 0);
+  const confirmed = { ...paid, confirmPlatform: true };
+  assert.equal((await run('generate-audio', confirmed)).job.status, 'queued');
+  assert.deepEqual(posts, [{ ...paid, revision: 2 }]);
+  for (const mode of ['timeout', 'disconnect']) {
+    failure = mode;
+    const before = posts.length;
+    const result = await run('generate-audio', confirmed);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.retryPolicy, 'none');
+    assert.equal(posts.length, before + 1);
+    assert.deepEqual(posts.at(-1), { ...paid, revision: 2 });
+  }
+  failure = undefined;
+  const file = join(configHome, 'sample.wav');
+  await writeFile(file, 'RIFF....WAVEfmt ');
+  assert.equal((await run('upload-audio', {}, '--kind', 'voice', '--file', file)).ok, true);
+  assert.equal((await run('generate-music', { kind: 'song' }, '--file', file)).ok, true);
+  assert.equal(uploads, 2);
+  assert.equal(posts.length, 3);
+  for (const kind of ['voice', 'bgm']) await run('generate-audio', { kind });
+  assert.deepEqual(posts.slice(3), [{ kind: 'voice', revision: 2 }, { kind: 'bgm', revision: 2 }]);
+});
+
+test('MV song needs confirmation and submits once with lyrics separate from style', async () => {
+  const posts = [];
+  await withWorkflowServer((req, payload) => {
+    posts.push([req.url, payload]);
+    return { status: 202, body: { job: { id: 'job_song', status: 'queued' } } };
+  }, async ({ workflows }, baseUrl) => {
+    const payload = { kind: 'song', lyrics: 'Night', musicStylePrompt: 'Indie rock' };
+    const input = { workId: 'wrk_test', revision: 2, executionMode: 'platform', payload };
+    assert.equal((await workflows['generate-music'](input)).status, 'needs_platform_confirmation');
+    assert.equal(posts.length, 0);
+    await execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'), 'generate-music', '--work-id', 'wrk_test',
+      '--revision', '2', '--execution-mode', 'platform', '--no-wait',
+      '--json', JSON.stringify({ ...payload, confirmPlatform: true }),
+    ], { env: { ...process.env, XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: baseUrl,
+      MAKUCUT_TOKEN: 'mc_dlg_test', MAKUCUT_BASIC_AUTH: '' } });
+    assert.deepEqual(posts, [[WORKFLOW_PATH + '/audio/generate', { ...payload, revision: 2, billingMode: 'platform' }]]);
+  });
+});
 
 test('all eight workflows use their platform or delivery endpoints', async () => {
   const expected = [
@@ -998,6 +1100,10 @@ test('local failures never submit, reserve or charge on the platform, and repeat
     else calls.platform++;
     return { status: 500, body: {} };
   }, async ({ workflows }) => {
+    await assert.rejects(workflows['generate-music']({
+      workId: 'wrk_test', executionMode: 'local-worker', revision: 2, payload: { kind: 'song' },
+    }), /upload-audio --kind voice/);
+    assert.equal(keys.size, 0);
     for (const command of ['build-assets', 'generate-music']) {
       for (let i = 0; i < 2; i++) await assert.rejects(
         workflows[command]({ workId: 'wrk_test', executionMode: 'local-worker', revision: 2 }),
@@ -1135,6 +1241,48 @@ test('MV CLI completes an empty table and only applies an explicitly reviewed di
     assert.deepEqual(calls[1][2].document.data.shots[0].framePrompts, {});
     assert.deepEqual(calls[2][2], { document: candidate });
     assert.equal(calls[3][3], 'review-001');
+  });
+});
+
+test('MV CLI imports an existing nine-unit table and applies only unit seven', async () => {
+  const calls = [];
+  const units = Array.from({ length: 9 }, (_, index) => ({
+    id: 'u' + (index + 1), order: index, title: 'Unit ' + (index + 1),
+  }));
+  const original = { scope: 'units', workId: 'wrk_test', expectedRevision: 7, data: { units } };
+  const digest = 'b'.repeat(64);
+  await withWorkflowServer((req, payload) => {
+    calls.push({ method: req.method, url: req.url, payload, idempotencyKey: req.headers['idempotency-key'] });
+    if (req.method === 'GET') return { body: { document: original } };
+    if (req.url.endsWith('/preflight')) {
+      return { body: { check: { canApply: true, changeDigest: digest, impact: { unitIds: ['u7'] } } } };
+    }
+    return { body: { work: { revision: 8 }, appliedUnits: 1 } };
+  }, async (_, baseUrl) => {
+    const run = (...args) => execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'), ...args, '--work-id', 'wrk_test',
+    ], { env: { ...process.env, XDG_CONFIG_HOME: configHome, MAKUCUT_BASE_URL: baseUrl,
+      MAKUCUT_TOKEN: 'mc_dlg_test', MAKUCUT_BASIC_AUTH: '' } });
+    const exported = JSON.parse((await run('export-table', '--scope', 'units', '--output', 'json')).stdout);
+    const document = exported.data.document;
+    assert.equal(document.data.units.length, 9);
+    document.data.units[6].title = 'Only unit seven changes';
+    const confirmed = { document, confirmed: true, confirmedDeleteIds: [], changeDigest: digest };
+    const preflight = JSON.parse((await run('preflight-table', '--json', JSON.stringify(document), '--output', 'json')).stdout);
+    assert.equal(preflight.data.check.impact.unitIds.join(), 'u7');
+    await run('apply-table', '--json', JSON.stringify(confirmed), '--idempotency-key', 'unit-seven-001');
+    assert.deepEqual(calls.map(call => [call.method, call.url]), [
+      ['GET', WORKFLOW_PATH + '/tables/units'],
+      ['POST', WORKFLOW_PATH + '/tables/units/preflight'],
+      ['POST', WORKFLOW_PATH + '/tables/units/apply'],
+    ]);
+    assert.equal(calls[2].idempotencyKey, 'unit-seven-001');
+    const sentUnits = calls[2].payload.document.data.units;
+    assert.equal(sentUnits.filter(unit => unit.title === 'Only unit seven changes').length, 1);
+    assert.equal(sentUnits.find(unit => unit.id === 'u7').title, 'Only unit seven changes');
+    for (const unit of sentUnits.filter(unit => unit.id !== 'u7')) {
+      assert.equal(unit.title, 'Unit ' + unit.id.slice(1));
+    }
   });
 });
 

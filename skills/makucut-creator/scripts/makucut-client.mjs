@@ -1,7 +1,46 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { openAsBlob } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { createMakucutWorkflows } from './makucut-workflows.mjs';
+
+class RecordingLimitError extends Error {
+  name = 'RecordingLimitError';
+}
+
+async function recordingBlob(filePath, limits) {
+  const max = limits?.audioMaxBytes;
+  const allowed = limits?.audioMimeTypes;
+  if (!Number.isSafeInteger(max) || max <= 0 || !Array.isArray(allowed)) {
+    throw new RecordingLimitError('无法核对站点 manifest 音频限制。请先检查站点版本。');
+  }
+  const file = await openAsBlob(filePath);
+  if (!file.size || file.size > max) {
+    throw new RecordingLimitError(`文件实际 ${file.size} 字节，允许 1 至 ${max} 字节（上限 ${max / 1048576} MiB）。请另选文件或自行重新导出。`);
+  }
+  // Match the upload endpoint's magic bytes, including audio-only MP4 and WebM.
+  const h = Buffer.from(await file.slice(0, 44).arrayBuffer());
+  const tag = h.toString('latin1', 0, 4);
+  const mime = tag === 'RIFF' && h.toString('latin1', 8, 12) === 'WAVE' ? 'audio/wav'
+    : tag === 'OggS' ? 'audio/ogg'
+    : h.toString('hex', 0, 4) === '1a45dfa3' ? 'audio/webm'
+    : tag.startsWith('ID3') || (h[0] === 255 && (h[1] & 224) === 224) ? 'audio/mpeg'
+    : h.length >= 12 && h.toString('latin1', 4, 8) === 'ftyp' ? 'audio/mp4' : null;
+  if (!mime || !allowed.includes(mime)) {
+    const names = {'audio/mpeg':'MP3','audio/mp4':'M4A（音频 MP4）','audio/wav':'WAV','audio/ogg':'OGG','audio/webm':'WebM 音频'};
+    const actual = mime || (tag === 'fLaC' ? 'FLAC' : '无法识别');
+    throw new RecordingLimitError(`文件格式为 ${actual}。请重新导出为站点支持的格式（${Object.keys(names).filter(k => allowed.includes(k)).map(k => names[k]).join('、')}）。`);
+  }
+  // Only exact, contiguous PCM data establishes duration here. Never estimate from bitrate.
+  if (mime === 'audio/wav' && h.length === 44 && h.toString('latin1',12,16) === 'fmt ' &&
+      h.readUInt32LE(16) === 16 && h.readUInt16LE(20) === 1 && h.toString('latin1',36,40) === 'data' &&
+      h.readUInt32LE(40) === file.size - 44) {
+    const rate = h.readUInt32LE(24) * h.readUInt16LE(32);
+    if (rate && rate === h.readUInt32LE(28) && file.size - 44 > rate * 600) {
+      throw new RecordingLimitError(`音频实际 ${(file.size - 44) / rate} 秒，最长 600 秒。请自行裁剪或另选文件。`);
+    }
+  }
+  return file.slice(0, file.size, mime);
+}
 
 export const DEFAULT_BASE_URL = 'https://makucut.com';
 
@@ -206,6 +245,17 @@ export function createMakucutClient(options = {}) {
     }
 
     if (!res.ok) {
+      if (res.status === 413 && reqOptions.formData?.get('disposition') === 'candidate') {
+        const traceId = [res.headers.get('x-request-id'), res.headers.get('x-trace-id'), res.headers.get('cf-ray'),
+          parsed?.traceId, parsed?.requestId, parsed?.error?.traceId, parsed?.error?.requestId]
+          .find(id => typeof id === 'string' && /^(?:[a-f0-9-]{8,64}(?:-[A-Z]{3})?|(?:req|request|trace)[_-][a-z0-9_-]{4,58})$/i.test(id)
+            && redact(id) === id && !/secret|token|signature|bearer|basic|mc_|sk[-_]/i.test(id));
+        throw new MakucutApiError(413, {
+          code: 'PAYLOAD_TOO_LARGE',
+          message: '上传入口拒绝请求。保留草稿，先用 list-recordings 核对候选，反馈 HTTP 413 和可用追踪号。禁止自动重试、改键、擅自压缩或直接换轨。',
+          ...(traceId ? { traceId } : {}),
+        });
+      }
       const errBody =
         parsed && typeof parsed === 'object' && 'error' in parsed && parsed.error
           ? parsed.error
@@ -277,6 +327,35 @@ export function createMakucutClient(options = {}) {
       throw new Error(`Unable to determine current revision for work ${workId}. Pass --revision explicitly.`);
     }
     return latest;
+  }
+
+  async function recordingWork(workId) {
+    const { mvV5 } = await client.getMvPresets();
+    if (mvV5?.version !== 'mv-v5.1' || !Array.isArray(mvV5.features) || !mvV5.features.includes('recordings')) {
+      throw new Error('Site requires mv-v5.1 recordings. Stop without direct upload.');
+    }
+    const { work } = await client.getWork(workId);
+    if (!workId || work?.id !== workId || work.subType !== 'mv' || work.demo?.enabled ||
+        work.pipelineBinding?.pipelineId !== 'mv_song_v1' || work.mv?.version !== mvV5.version ||
+        !Array.isArray(work.mv.recordings)) throw new Error('Expected this work to support V5 recordings.');
+    return work;
+  }
+
+  function recordingRef(work, { candidateId, fileId }) {
+    const matches = work.mv.recordings.filter(r => r.candidateId === candidateId && r.fileId === fileId);
+    const refs = work.mvMedia?.filter(m => m.file.fileId === fileId) ?? [];
+    const { file, origin } = refs[0] ?? {};
+    const take = matches[0];
+    if (!candidateId || !/^med_[A-Za-z0-9_-]+$/.test(fileId) || matches.length !== 1 || refs.length !== 1 ||
+        !['song', 'instrumental'].includes(take.type) || !['uploaded', 'generated'].includes(origin) ||
+        file.role !== 'audio' || !file.mimeType.startsWith('audio/') || file.durationMs !== take.durationMs ||
+        !(take.durationMs > 0)) throw new Error('Recording or audio reference mismatch in this work.');
+    return { ...take, origin, sha256: file.sha256, byteSize: file.byteSize, mimeType: file.mimeType };
+  }
+
+  function requireRecordingWrite({ revision, idempotencyKey }) {
+    if (!Number.isSafeInteger(revision) || revision < 1 || typeof idempotencyKey !== 'string' ||
+        !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey)) throw new Error('Provide revision and Idempotency-Key.');
   }
 
   const client = {
@@ -482,6 +561,68 @@ export function createMakucutClient(options = {}) {
         formData: fd,
       });
     },
+    listRecordings: async (workId) => {
+      const work = await recordingWork(workId);
+      return { workId, revision: work.revision, master: work.mv.master,
+        recordings: work.mv.recordings.map(take => recordingRef(work, take)) };
+    },
+
+    uploadRecording: async (workId, filePath, options) => {
+      requireRecordingWrite(options);
+      const { type, revision, idempotencyKey } = options;
+      if (!['song', 'instrumental'].includes(type)) throw new Error('Expected song or instrumental.');
+      await recordingWork(workId);
+      const blob = await recordingBlob(filePath, (await client.getManifest()).limits);
+      const filename = basename(filePath);
+      const formData = new FormData();
+      formData.set('kind', 'voice');
+      formData.set('type', type);
+      formData.set('revision', String(revision));
+      formData.set('disposition', 'candidate');
+      formData.set('file', blob, filename);
+      // Keep the original revision on replay. The server checks the receipt before conflicts.
+      const receipt = await request('/api/v1/works/' + enc(workId) + '/audio/upload',
+        { method: 'POST', revision, idempotencyKey, formData });
+      const recording = recordingRef(await recordingWork(workId), receipt.recording);
+      if (recording.type !== type || recording.origin !== 'uploaded' ||
+          recording.sha256 !== createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex')) {
+        throw new Error('Upload receipt mismatch. Inspect recordings before retrying.');
+      }
+      return { workId, revision: receipt.revision, recording, trackVersion: receipt.trackVersion };
+    },
+
+    previewRecording: async (workId, selection) => {
+      const work = await recordingWork(workId);
+      const recording = recordingRef(work, selection);
+      const response = await request('/api/v1/works/' + enc(workId) + '/media/' + enc(recording.fileId),
+        { rawResponse: true });
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length !== recording.byteSize || createHash('sha256').update(bytes).digest('hex') !== recording.sha256) {
+        throw new Error('Recording digest mismatch.');
+      }
+      return { workId, revision: work.revision, recording, bytes };
+    },
+
+    adoptRecording: async (workId, options) => {
+      requireRecordingWrite(options);
+      const { revision, idempotencyKey, candidateId, fileId, confirm } = options;
+      if (confirm !== true) throw new Error('Adoption replaces the master. Use --confirm after review.');
+      const before = await recordingWork(workId);
+      if (before.revision !== revision) throw new Error('REVISION_CONFLICT: refresh the recording list.');
+      const recording = recordingRef(before, options);
+      const version = (before.mv.master?.trackVersion ?? 0) +
+        (before.mv.master?.fileId === fileId && before.audioMaster.voice.file?.fileId === fileId ? 0 : 1);
+      const saved = await request('/api/v1/works/' + enc(workId), { method: 'PATCH', revision, idempotencyKey,
+        body: { revision, mvChange: { op: 'adopt', candidateId, fileId } } });
+      const after = await recordingWork(workId);
+      const master = after.mv.master;
+      if (after.revision !== saved.work?.revision || master?.fileId !== fileId || master.type !== recording.type ||
+          master.trackVersion !== version || after.audioMaster.voice.file?.fileId !== fileId) {
+        throw new Error('Master readback mismatch. Inspect work before any further changes.');
+      }
+      return { workId, revision: after.revision, master, requiresTimingReview: master.type === 'song' && !after.confirmedTimingHash };
+    },
+
     uploadAudioFile: async (workId, filePath, opts) => {
       if (!opts || (opts.kind !== 'voice' && opts.kind !== 'bgm')) {
         throw new Error('uploadAudioFile requires options.kind to be "voice" or "bgm".');
@@ -564,13 +705,26 @@ export function createMakucutClient(options = {}) {
         idempotencyKey,
         body: withRevision(payload, revision),
       }),
-    generateAudio: (workId, revision, payload) =>
-      request(`/api/v1/works/${enc(workId)}/audio/generate`, {
+    generateAudio: async (workId, revision, payload) => {
+      const body = withRevision(payload, revision);
+      if (body.kind === 'song') {
+        // Omitted billingMode defaults to platform on the server. Consent stays local.
+        if (body.confirmPlatform !== true) {
+          return { status: 'needs_platform_confirmation', command: 'generate-audio',
+            executionMode: 'platform', platformCreditsEstimated: null };
+        }
+        if (body.billingMode !== undefined && body.billingMode !== 'platform') {
+          throw new Error('For an existing song use upload-audio --kind voice.');
+        }
+        delete body.confirmPlatform;
+      }
+      return request(`/api/v1/works/${enc(workId)}/audio/generate`, {
         method: 'POST',
         revision,
         idempotencyKey: true,
-        body: withRevision(payload, revision),
-      }),
+        body,
+      });
+    },
 
     // --- Job Status & Safe Polling ---
     getJob: (jobId) => request(`/api/v1/jobs/${enc(jobId)}`),

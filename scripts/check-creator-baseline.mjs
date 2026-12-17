@@ -12,21 +12,27 @@ const read = path => readFileSync(root + path, 'utf8');
 const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, encoding: 'utf8' }).trim();
 const names = (text, pattern) => new Set(Array.from(text.matchAll(pattern), m => m[1]));
 const tree = run('git', 'rev-parse', 'HEAD:' + mirror);
-assert.equal(tree, '401b1932089d86662936cc9fe104224ce4d80336', 'Review the new Creator tree before updating the baseline');
+assert.equal(tree, '41ddd93b7d89497378e9f36782c2a5bab9143ea7', 'Review the new Creator tree before updating the baseline');
 assert.equal(run('git', 'status', '--porcelain', '--', mirror), '', 'Uncommitted Creator changes');
 
 // Parse usage lines only. The explanatory sentence about two workflows is not a command.
 const help = run(process.execPath, cli, '--help');
 const advertised = names(help, /^  ([a-z][a-z-]*)(?= {2,}| --| \[--)/gm);
 const direct = names(read(cli), /^    case '([a-z-]+)':/gm);
-assert.ok(read(cli).includes("if (command === 'connect')"));
+assert.ok(read(cli).includes("if (command === 'connect' || command === 'connection-status')"));
 direct.add('connect');
+direct.add('connection-status');
 const registered = new Set([...direct, ...WORKFLOW_COMMANDS, ...TRANSFER_COMMANDS]);
 assert.deepEqual([...advertised].sort(), [...registered].sort(), 'Help and CLI dispatch differ');
-assert.equal(registered.size, 58);
+assert.equal(registered.size, 67);
 console.log('Creator', tree, 'commands', registered.size);
 
-const examples = path => names(read(path), /makucut\.mjs"?\s+([a-z][a-z-]*)/g);
+const examplePattern = /makucut\.mjs"?[^\S\r\n]+([a-z][a-z-]*)/g;
+const sample = 'node "$SKILL_DIR/scripts/makucut.mjs"\nnode "$SKILL_DIR/scripts/makucut.mjs" export-table\n';
+const sampleCommands = names(sample, examplePattern);
+assert.ok(!sampleCommands.has('node'), 'A newline must not turn node into a Creator command');
+assert.deepEqual([...sampleCommands].sort(), ['export-table']);
+const examples = path => names(read(path), examplePattern);
 function check(label, commands, expected) {
   assert.ok(commands.size, label + ' has no command examples');
   for (const name of commands) assert.ok(advertised.has(name), label + ' unknown command: ' + name);
@@ -39,7 +45,7 @@ const chinese = examples('README-cn.md');
 assert.deepEqual(english, chinese, 'Quick starts differ');
 assert.deepEqual(english, new Set(['connect', 'manifest', 'whoami']));
 check('README pair', english, 3);
-for (const [file, count] of [['SKILL.md', 32], ['references/work-format.md', 6]]) {
+for (const [file, count] of [['SKILL.md', 42], ['references/work-format.md', 6]]) {
   check(file, examples(mirror + '/' + file), count);
 }
 const guide = read('AGENTS.md').split('## Guide one decision at a time')[1]?.split('## Ownership')[0];

@@ -73,6 +73,12 @@ Makucut 仍在开发中。外部协作者可以在任务 API 中评论已认领�
 npx skills add makucut/skills
 ```
 
+Claude Code 2.1.275 及以上可直接从 marketplace 安装插件：
+
+```text
+/plugin install makucut --marketplace makucut/skills
+```
+
 按提示选择 `makucut-creator`、`makucut-collaborator` 或需要的其他 Skill，并选择目标 Agent。常用的非交互写法：
 
 ```bash
@@ -91,6 +97,15 @@ npx skills add makucut/skills --list
 
 安装后技能位于对应 Agent 的技能目录，例如 `.agents/skills/<skill-name>` 或 `~/.config/opencode/skills/<skill-name>`。以 `SKILL.md` 实际所在目录作为 `SKILL_DIR`。
 
+## 版本状态
+
+| 版本 | 状态 | 命令数 |
+| --- | --- | ---: |
+| Creator sync `3f4c60b` | 已发布安装基线 | 67 |
+| Creator sync `017218c` | 上一版基线 | 58 |
+
+下方快速开始只适用于已发布基线。指导用户前，先运行已安装的 `node "$SKILL_DIR/scripts/makucut.mjs" --help`，并与上表比对。更大的公开命令列表不代表可以执行未经复核的工作流。
+
 ## Creator 快速开始
 
 请先完成下方「访问权限、Key 与费用」第 1–3 步。仅在终端隐藏输入提示处填入委托令牌。
@@ -104,6 +119,22 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 `MAKUCUT_BASIC_AUTH` 仅用于启用了外层 Basic Auth 的开发站，格式为 `user:pass`。
 
 > 示例连接生产站。使用获准的测试站时，以管理员私下提供的地址运行 `connect --base-url`，用 `--config` 指定仓库外独立的私有配置文件。后续测试命令均指定同一文件。已保存的连接优先于 `MAKUCUT_BASE_URL`。
+
+## 给 MV 选音乐
+
+先告诉 Agent 你想要哪一种，再让它操作。
+
+| 你的需求 | Agent 应该怎么做 |
+| --- | --- |
+| “用我录好的歌。” | 确认你有使用权，用 `upload-audio --kind voice` 上传到主歌曲轨。上传消耗零积分，不生成新歌。 |
+| “加一段背景音乐。” | 已有文件用 `upload-audio` 配合 `--kind bgm`。新生成时，`generate-music` 默认生成背景音乐（BGM）。本机 Worker 的音乐任务也只做 BGM。 |
+| “把我的歌词唱出来。” | 分开保存歌词和曲风（`musicStylePrompt`）。获得授权后，用 `generate-music --execution-mode platform` 并在 JSON 中指定 `"kind":"song"`。 |
+
+**先检查安装版本。** 运行 `node "$SKILL_DIR/scripts/makucut.mjs" --help`，检查是否同时出现 `mv_song_v1` 和底层 `generate-audio` 的歌曲确认说明。缺少任一项就停止生成新歌。旧版可能生成 BGM 或跳过确认检查。如版本支持，仍可上传已有歌曲。
+
+**付费前**，请 Agent 用 `quote` 报价，核对作品、曲目类型和费用，再明确同意这一次请求。报价本身不代表授权。只有同意后，Agent 才能为平台歌曲在 JSON 中设置 `"confirmPlatform":true`。两个歌曲生成入口都会检查这个字段。CLI 无法核实你本人是否同意。付费生成 BGM 也要先确认。
+
+看到 `needs_platform_confirmation` 时，即使命令正常退出，也没有提交生成。超时后先查原作业或回 Studio 核对，切勿重复提交。参见[歌词时间轴与首尾帧示例](skills/makucut-creator/references/work-format.md#mv-song-and-visual-plan)。
 
 ## 镜帧生成与版本兼容性
 

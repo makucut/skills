@@ -14,7 +14,21 @@ You can combine two modes for different stages of the same work:
 
 > **Legacy BYOK billing mode:** the current API still has a `billingMode: "byok"` path that relies on server-stored creator credentials (`creator/credentials` / `CREATOR_CREDENTIALS_MASTER_KEY`). It is **legacy and being removed in Phase 1**. Do not use it for new work and do not present it as the recommended BYOK path. The supported BYOK path is local generation plus 0-credit upload.
 
-> **Membership:** Makucut membership is Free / Creator / Studio. Paid membership is a **monthly recurring Creem subscription** (Creator US$9.90/month, Studio US$19.90/month) that auto-renews until canceled; cancellation keeps access through the current billing period, and a 7-day grace follows a failed payment before downgrade to Free. `membership_passes` exist only for manual/comp grants; credit packs remain one-time purchases. Membership does **not** include consumable credits; platform generation is still billed against credit packs. Membership is **not on sale yet** (sales gate pending), and workflow limits are proposed. Do not promise purchasable membership, specific limits/credits, or unlimited generation.
+> **Membership:** Makucut membership is Free / Creator / Studio. Paid membership is a **monthly recurring Creem subscription** (Creator US$9.90/month, Studio US$19.90/month) that auto-renews until canceled; cancellation keeps access through the current billing period, and a 7-day grace follows a failed payment before downgrade to Free. `membership_passes` exist only for manual/comp grants; credit packs remain one-time purchases. Membership does **not** include consumable credits; platform generation is still billed against credit packs. Membership is **not on sale yet**. Do not promise purchasable membership, specific limits/credits, or unlimited generation.
+
+## Guide a first-time MV creator
+
+Start with what is already done, one recommended next step and why it helps. Say what changes, what stays intact and what it costs. Ask at most one question when a choice is needed. Keep IDs, shell setup and credentials out of the conversation. Use the private connection prompt for authentication.
+
+Check `<command> --help` offline first. It describes this client only. For online work, check the site's manifest and MV catalog, then the account's permissions and the quote for the chosen scope. Never infer a price from a card, membership or a previous job. Stop before any unapproved charge. If a command or feature is missing, explain the gap. Never substitute direct upload or switch to a paid platform.
+
+**One idea.** Read `mv-presets` and compare only current names, descriptions and examples. Keep the creator's explicit choices. Offer one direction and explain why it fits. Do not save a selection, promise its effect on existing shots or start generation during comparison. Example when the catalog includes 西窗烛影 and the creator has described a rainy reunion:
+
+> 你已经定下了雨夜重逢的主题。我建议先看看「西窗烛影」，它用青黛色暗部衬托暖烛光，适合隔窗等人的场景。现在只看介绍，不改作品，也不扣积分。你想把重逢安排在窗前吗？
+
+**Finished song.** Offer a candidate upload first. Require `mv-v5.1` with `recordings` and verify the work before writing. After upload, identify the take and offer a local preview. Wait for explicit approval before adoption. Explain the timing review for a replacement and the subtitle clearing for an instrumental. Example after a vocal candidate upload:
+
+> 新歌已经放进候选，原曲和歌词都没变。我建议先下载试听，听听第二遍副歌是不是你要的版本。试听和采用都不扣平台积分。只有你确认采用才会换歌，之后要重新核对歌词时间。现在先听这一版吗？
 
 ## Workflow client
 
@@ -26,14 +40,14 @@ Use the CLI when a terminal is available. In a chat-only client, use the same wo
 | `generate-outline` | Refine the selected work's outline |
 | `build-assets` | Create asset cards, generate their images, or upload from local paths |
 | `generate-subtitles` | Create a narration script and cues, or transcribe existing voice audio |
-| `generate-music` | Generate background music or upload a local audio file |
+| `generate-music` | BGM by default. Use explicit song mode for a confirmed platform MV song or upload existing audio |
 | `split-shots` | Turn the outline into production units and shots, or generate shots for an existing unit |
 | `render-shot-frames` | Generate the opening and ending frames for selected shots |
 | `deliver-work` | Export a Video Pack and return Studio and preview links. An immutable preview requires explicit candidate submission |
 
 Pass `--execution-mode auto` to use the active membership and site settings. New local execution requires an active paid plan, positive Worker concurrency, the site switch and explicit `localWorkerAccess.eligible=true`. If access is missing or denied, offer manual text or upload existing files. Do not call a model automatically. The server checks authorization again at job creation, claim and media dispatch. The platform path uses credits for metered operations. Ask the user to approve metered work using a quote before proceeding. For platform ASR, explain the quota cost and obtain explicit approval even though the credit cost is zero. Auto never switches to platform billing. After approval set `--execution-mode platform` and include `"confirmPlatform":true` in the JSON payload, or `--execution-mode local-worker` to require member execution. A failed or timed-out local job requires inspection before any resubmission.
 
-For local text, a command can return `status: needs_local_text` with a `promptTier: basic` prompt and output format. Use the authorized Worker for this step. For `needs_manual_text`, let the user supply text. Repeat the command with `--local-result-file output.json` and the original `--revision` when editing a work. Preserve results on conflict. Local ideas can seed a work through `create-work`. Local outlines, shots and subtitle scripts are written using existing editing endpoints. The future `platform_engine` option returns an availability error until the professional service launches.
+For local text, a command can return `status: needs_local_text` with a `promptTier: basic` prompt and output format. Use the authorized Worker for this step. For `needs_manual_text`, let the user supply text. Repeat the command with `--local-result-file output.json` and the original `--revision` when editing a work. Preserve results on conflict. Local ideas can seed a work through `create-work`. Local outlines, shots and subtitle scripts are written using existing editing endpoints. This client rejects `platform_engine` as unavailable.
 
 Use `--file` or `filePath` for uploads. With an upgraded Worker and configured music preset, member music generation can run on-device. A local audio upload remains available when music generation is unavailable. Local subtitle transcription currently uses a voice track. Explicit platform execution supports video-source ASR.
 
@@ -61,9 +75,21 @@ node "${SKILL_DIR}/scripts/makucut.mjs" <command> [options]
 node "${SKILL_DIR}/scripts/makucut.mjs" connect --base-url "https://makucut.com"
 ```
 
-- The command prompts once for `mc_dlg_...`, validates it with `whoami`, and saves it to the private `~/.config/makucut/creator.env` file (`0600`). Run it again to replace an expired or revoked token. Do not ask the user to paste the delegation token into chat.
+- The command prompts once for `mc_dlg_...`, calls `whoami`, and saves it to the private `~/.config/makucut/creator.env` file (`0600`). Run it again to replace an expired or revoked token. Do not ask the user to paste the delegation token into chat.
 - The CLI uses command-line flags first, then the saved connection, then legacy environment variables. Do not instruct non-technical creators to edit `.zshrc` or environment variables.
 - Optional `--basic-auth` is only for a gateway that is separately gated before Makucut authentication. It takes raw `username:password`. The CLI sends Basic authentication in `Authorization` and the delegation token in `X-Makucut-Authorization`; the gateway maps the token back to the application's `Authorization` header.
+
+Check the saved connection privately with `node "${SKILL_DIR}/scripts/makucut.mjs" connection-status --output json`.
+For a separate private file, add `--config <path>`. The command uses the saved settings with the usual
+environment fallback. It never writes settings, refreshes a token or retries. With a site and token it makes
+one read-only request to `GET /api/v1/me` at the site origin.
+
+Read `data.status` even when the diagnostic itself returns `ok: true`. For example, a synthetic result might
+contain `{"status":"unknown","hasToken":true,"origin":"https://creator.example","recovery":"Check the site and delegation in Studio. Reconnect privately or reissue if necessary."}`.
+Only `connected` confirms an authenticated identity. For `missing_config`, check the site and reconnect
+privately. For `unreachable`, check the network. A Basic challenge can indicate `gateway_blocked`.
+An anonymous response or a bare 401/403 is `unknown`. Check Studio before replacing credentials.
+The diagnostic cannot infer token type, expiry, revocation, Worker access or provider readiness.
 
 > **Reading revisions:** use `--select work.revision` for raw `create-work`, `get-work`, and `patch-work` output. Use `--select revision` for unit writes, shot writes, media uploads, and script-to-subtitles. Read the full JSON when you need both IDs and revisions.
 
@@ -116,11 +142,61 @@ The **Local Worker** runs supported media jobs with a scoped **Worker Token**. A
 
 You can upload a clip recorded or produced outside Makucut, including one created with an independent third-party service. Neither the Makucut platform nor Local Worker submits video generation requests. Uploading an existing clip is free. Transcribing its audio is a separate operation requiring explicit platform confirmation. If you already have exact subtitle timestamps, write them directly. If you only have a script, use `source: "script"` to assign subtitles to existing shots at 0 platform credits; adjust the timecodes as needed.
 
+### Align a finished vocal track with external SRT
+
+Use only for an adopted mv-v5.1 song with unconfirmed timing. Use one UTF-8 SRT cue per nonblank finalized line, including punctuation and repeated choruses in order. Blank lines and standalone `---` delimit sections. Never reset the clock at a section, stretch the track or fill instrumental gaps. No ASR, generation or billing is needed.
+
+```sh
+cli="${SKILL_DIR}/scripts/makucut.mjs"
+node "$cli" preflight-srt --work-id "$W" --file ./lyrics.srt
+# Stop here on cancellation. Review all times. Use revision and digest from that preview only.
+node "$cli" save-srt --work-id "$W" --file ./lyrics.srt --revision "$REV" --digest "$DIGEST" --save-draft
+node "$cli" get-work --work-id "$W" --select work.timingStatus
+node "$cli" export-srt --work-id "$W" --out ./review.srt
+```
+
+Expect `unverified`. On conflict or ambiguous response, read back before any further action. Never overwrite confirmed timing. A missing confirmation hash field may trigger legacy auto-confirmation, so stop there. After a separate human review of the saved draft and audio, use only the reviewed draft revision for `node "$cli" patch-work --work-id "$W" --revision "$DRAFT_REV" --json '{"confirmTiming":true}'`. Recheck timing and storyboard review status. Do not clear downstream flags.
+
+### Read-only MV card comparison
+
+Use the current account's published card ID and version from `mv-presets`. Run
+`node "${SKILL_DIR}/scripts/makucut.mjs" compare-card --work-id "$W" --scope work --card-id "$CARD" --version "$VERSION" --select summary`.
+For a unit add `--unit-id` with `--scope unit`. For a shot supply both IDs with `--scope shot`. Cancel by stopping here. No save, quote, reservation or generation occurs.
+
+Example with synthetic public cards: “把作品的冷窗光换成烛光，下一次生成第一镜首帧时会改用烛光。第二镜保留手动设置。已有图片和视频不变。预检免费，生成费用未知。” A color card compares color only. A system concept is a one-time choice for outline generation, never a replacement for the approved outline or shot settings.
+
+With `--output json`, inspect `data.target` and `data.shots`. A custom value is labeled without exposing its text. Compare sources even when the effective card stays the same. `declared` and `excluded` describe the public directory. Per-shot `possible` is conditional on later choosing a compatible task. An empty list with unknown impact is inconclusive. Directory access does not establish execution eligibility. Never assume that a video route is open or that a missing price is zero.
+
+### V5 MV recording candidates (0 platform credits)
+
+Before selecting a file, explain “支持 MP3、M4A（音频 MP4）、WAV、OGG、WebM 音频。每首最多 20 MiB，最长 10 分钟（600 秒）。上传后可试听，确认采用才会换歌。” Check the current manifest (`limits.audioMimeTypes`, `limits.audioMaxBytes`) and upload endpoint. If duration is known to exceed the limit, report actual and allowed values and ask for a shorter export. Unknown duration alone does not block upload.
+
+With `--output json`, read stdout even on exit 1. Report `.error.httpStatus` and optional `.error.context.traceId` only for HTTP 413. Keep the draft and check `list-recordings` first. Never automatically retry, change keys, compress without consent or bypass candidate upload.
+
+Use these commands for an existing vocal song or instrumental master. Require `mv-v5.1` with `recordings`. Stop if unsupported. Never fall back to `upload-audio` (direct write), `generate-music --file`, BGM or TTS.
+
+```sh
+cli="${SKILL_DIR}/scripts/makucut.mjs"
+node "$cli" upload-recording --work-id "$W" --revision "$REV" --type song --file "$AUDIO" --idempotency-key "$UPLOAD_KEY"
+node "$cli" list-recordings --work-id "$W"
+node "$cli" preview-recording --work-id "$W" --candidate-id "$TAKE" --file-id "$FILE" --out ./listen.wav
+```
+
+Choose `song` or `instrumental`. Supply a unique 8–128 character key per write. On uncertain upload, repeat only the original file, type, revision and key. The list shows the current revision, master and recording IDs with origins. Pick both IDs from one row. Preview saves a verified copy to a new path (match the extension to the MIME type). Play it locally. Neither upload nor preview replaces the master or changes lyrics or timing.
+
+Only after explicit approval, use the reviewed revision and a separate key. Instrumental adoption clears subtitles. A vocal replacement requires timing review and confirmation before continuing. Inspect the returned master trackVersion. On conflict or missing receipt, re-read the work and list before taking further action.
+
+```sh
+node "$cli" adopt-recording --work-id "$W" --revision "$REVIEWED_REV" --candidate-id "$TAKE" --file-id "$FILE" --idempotency-key "$ADOPT_KEY" --confirm
+```
+
 ### Mode A: bring your own generation and upload (0 credits)
 
 Use this when the creator wants to use local models, ComfyUI, local TTS, editing assets, or external image/video tools, and treat Makucut as a pre-render studio, storyboard workspace, and H5 preview/review surface. The user's provider key stays on their machine; never ask for it. Final render and publishing are outside Makucut.
 
-Follow these steps in order. After each write, capture the returned revision before continuing. For an audio-first work, upload the audio and save timed cues (steps 8–9) before creating units and shots (steps 5–7).
+**For MV, follow [the timed song and visual plan example](references/work-format.md#mv-song-and-visual-plan) instead of the generic outline below.** The main song belongs in `upload-audio --kind voice`. Save the lyrics and timed cues, then patch `treatment.sections` before creating units. For an action shot supply `framePrompts.motionType`, `action` and both frame prompts. Upload the last image with `upload-shot --slot endFrame`.
+
+For other works follow these steps in order. After each write, capture the returned revision before continuing. For an audio-first work, upload the audio and save timed cues (steps 8–9) before creating units and shots (steps 5–7).
 
 1. `node "${SKILL_DIR}/scripts/makucut.mjs" manifest` — confirm the contract version, upload limits, and categories.
 2. `node "${SKILL_DIR}/scripts/makucut.mjs" whoami` — verify token permissions and the current account.
@@ -128,8 +204,8 @@ Follow these steps in order. After each write, capture the returned revision bef
 4. `node "${SKILL_DIR}/scripts/makucut.mjs" patch-work --work-id <wrk_...> --revision <rev> --json '{"outline":{"hook":"...","progression":"...","ending":"...","notes":""},"audioMaster":{"bgm":{"enabled":true},"subtitles":{"enabled":true,"scriptText":"First line\nSecond line"}}}'` — write the outline, BGM switch/volume, and subtitle script (or set `enabled: false` to disable subtitles/BGM).
 5. `node "${SKILL_DIR}/scripts/makucut.mjs" upsert-unit --work-id <wrk_...> --revision <rev> --json '{"title":"Act 1","outline":"...","script":"..."}'` and `set-recipe --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"presetId":null,"customNote":"..."}'` — create or update a production unit and its visual recipe.
 6. `node "${SKILL_DIR}/scripts/makucut.mjs" create-asset --work-id <wrk_...> --revision <rev> --json '{"kind":"character","name":"Protagonist","description":"..."}'` plus `upload-asset --work-id <wrk_...> --asset-id <ast_...> --revision <rev> --role front --file <path>` — create and upload character/scene/prop/sfx assets. **Never create a `kind: "bgm"` asset card.** Allowed `--role` values by `kind` are in `references/work-format.md` section 3: `character` → `front|side|back`, `scene` → `primary|extra`, `prop` → `primary`, `sfx` → `audio`. If `--role` or `--revision` is omitted, the CLI fetches the work and infers the default role and current revision.
-7. `node "${SKILL_DIR}/scripts/makucut.mjs" upsert-shot --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"title":"Shot 1","startMs":0,"endMs":3000,"visualNotes":"..."}'` plus `upload-shot --work-id <wrk_...> --unit-id <uni_...> --shot-id <sht_...> --revision <rev> --slot videoClip --file <path>` — create a shot and upload a local reference frame (PNG/JPEG/WebP ≤ 10 MiB) or short video clip (MP4/WebM ≤ 20 MiB; use `--slot referenceFrame` for images).
-8. `node "${SKILL_DIR}/scripts/makucut.mjs" upload-audio --work-id <wrk_...> --revision <rev> --kind voice|bgm --file <path>` — upload local voiceover or full-work BGM (≤ 20 MiB; omit `--revision` to auto-fetch it).
+7. `node "${SKILL_DIR}/scripts/makucut.mjs" upsert-shot --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"title":"Shot 1","startMs":0,"endMs":3000,"framePrompts":{"motionType":"static","startFrame":"Pier at dawn"}"}'` plus `upload-shot --work-id <wrk_...> --unit-id <uni_...> --shot-id <sht_...> --revision <rev> --slot videoClip --file <path>` — create a shot and upload a local reference frame (PNG/JPEG/WebP ≤ 10 MiB) or short video clip (MP4/WebM ≤ 20 MiB; use `--slot referenceFrame` for images).
+8. `node "${SKILL_DIR}/scripts/makucut.mjs" upload-audio --work-id <wrk_...> --revision <rev> --kind voice|bgm --file <path>` — upload local voiceover, an MV song (voice), or full-work BGM (≤ 20 MiB; omit `--revision` to auto-fetch it).
 9. If your API returned subtitle timestamps, write them to `audioMaster.subtitles.cues` with `patch-work`, following the [cue format](references/work-format.md#2a-subtitles-and-alignment). Use the revision returned by the upload.
 10. Run `node "${SKILL_DIR}/scripts/makucut.mjs" get-work --work-id <wrk_...>` and verify the draft, units, shots, and audio files. Return the work title and Studio entry point. Successful read-back and a playable draft are the delivery criteria.
 
@@ -144,6 +220,22 @@ The Agent may author the idea, visual direction, outline or audio treatment, uni
 - Show the user the actual pending shot IDs, role, count and finalCredits. Stop on cancellation or zero pending images. After explicit approval repeat the same selection and revision with the complete returned `quote` object and `confirmPlatform:true` inside the JSON. Direct `generate-shots` also needs `mode:"frames_only"` and the same confirmation. A count-only estimate cannot authorize execution. Keep the signature private. The client sends only quoteId and signature as the quote reference and derives a stable request key.
 - After a job finishes read the new revision before quoting the next unit or role. Reconfirm on selection changes, expiration, QUOTE_INVALID or REVISION_CONFLICT. Inspect the existing job on IDEMPOTENCY_CONFLICT or uncertain transport outcome. Never retry automatically. Local Worker does not use platform quotes.
 - Re-read the draft and require a populated `referenceFrame.startFrame` on every shot for delivery. Open the authenticated Studio draft preview at `${MAKUCUT_BASE_URL}/studio/works/<workId>/preview?scope=full` to play timed stills and the existing audio. Candidate submission and sharing are separate actions.
+
+### Existing nine-unit work: edit unit seven only
+
+Use this route when a work already has nine units and the user asks to change only unit seven. Choose the applicable actions below. Read the work first and record the real ID of unit seven in `U7`. Do not create another unit and do not call `split-units` for this local edit.
+
+1. `node "${SKILL_DIR}/scripts/makucut.mjs" export-table --work-id "$W" --scope units` — read the current table, 0 credits. Save it locally and change only the row for unit seven.
+2. `node "${SKILL_DIR}/scripts/makucut.mjs" preflight-table --work-id "$W" --json-file ./unit7-edited.json` — read-only review, 0 credits. Verify that only unit seven is affected and retain the returned `changeDigest`.
+3. `node "${SKILL_DIR}/scripts/makucut.mjs" apply-table --work-id "$W" --json-file ./unit7-reviewed.json --idempotency-key "$TABLE_KEY"` — write the reviewed diff, 0 credits. The other eight unit rows remain unchanged.
+4. `node "${SKILL_DIR}/scripts/makucut.mjs" estimate-shots --work-id "$W" --unit-id "$U7" --json-file ./unit7-estimate.json` — read-only estimate, 0 credits. It does not create shots.
+5. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id "$W" --unit-id "$U7" --revision "$REV" --json-file ./unit7-generate.json` — submit only after a successful quote and explicit user confirmation. Quote storyboard text (`creative_script`) and pending frames (`shot_frame`) separately. Show the user each valid quote’s `finalCredits` before submission. Do not retry automatically.
+6. `node "${SKILL_DIR}/scripts/makucut.mjs" patch-unit --work-id "$W" --unit-id "$U7" --revision "$REV" --json '{"outline":"Only unit seven changes"}'` — edit only that unit's fields, 0 credits.
+7. `node "${SKILL_DIR}/scripts/makucut.mjs" upload-asset --work-id "$W" --asset-id "$A7" --revision "$REV" --role front --file ./unit7.png` — upload a local file to a confirmed asset, 0 credits. This command targets an asset card, not a unit.
+8. `node "${SKILL_DIR}/scripts/makucut.mjs" preview-manifest --work-id "$W"` — read the preview, 0 credits. Check the unit-seven state before proposing another action.
+9. `node "${SKILL_DIR}/scripts/makucut.mjs" split-shots --work-id "$W" --unit-id "$U7" --revision "$REV" --local-result-file ./unit7-shots.json` — append the local shots to unit seven. An explicit blank `--unit-id` is rejected before any request. Omitting `--unit-id` does not mean “do nothing”: a local result creates a unit and platform confirmation processes all units.
+
+`split-units` is not part of this local-edit route. For MV tables, use the table commands. On supported works, rebuilding all units requires a valid `creative_script` quote, explicit approval and `replaceExisting:true` when units already exist. Use it only when the user explicitly asks to rebuild the whole unit structure. For unit-seven work, use the table path above or `patch-unit`.
 
 ### Delete and reorder production units and shots
 
@@ -180,23 +272,23 @@ options.
 
 > Platform generation uses Makucut-owned platform keys. The legacy `byok` billing mode that depends on server-stored credentials is being removed; do not select it or ask the user to configure a key on the server.
 
-Voiceover and recordings use separate entry points and are quoted as `voice_line`. On success, read the audio reference and subtitle cues with `get-work --work-id <id> --select work.audioMaster`. Subtitle transcription does not consume platform credits, but it consumes the account's ASR quota; see "ASR transcription quota and the 402 contract" below.
+Quote platform voice synthesis as `voice_line`. Uploading an existing recording costs 0 platform credits. On success, read the audio reference and subtitle cues with `get-work --work-id <id> --select work.audioMaster`. Subtitle transcription does not consume platform credits, but it consumes the account's ASR quota; see "ASR transcription quota and the 402 contract" below.
 
 - **Script → voiceover and real subtitle timing:** when the manifest's `features.timedVoiceSynthesisSupported` is true, run `generate-audio --work-id <id> --revision <rev> --json '{"kind":"voice","includeSubtitles":true,"scriptText":"The key is on the hallway cabinet. Leave the light on."}'`. Use the returned `job.id` with `wait-job`, then read back the audio and subtitles.
 - **Existing recording → text and real subtitle timing:** upload it as a `voice` track. For platform ASR, obtain the same quota approval as for an existing video, then run `generate-subtitles --work-id <id> --revision <rev> --execution-mode platform --json '{"source":"voice","language":"en","confirmPlatform":true}'`. Add `"preserveScriptText":true` to keep an existing script; subtitle text and timing still come from the recording.
 - **Existing shot video → dialogue subtitles:** upload MP4 or WebM (≤ 20 MiB) with `upload-shot --slot videoClip`. Explain that platform ASR consumes transcription quota and costs zero platform credits. Do not query the remaining quota during normal creation. Ask for approval before submitting. Only after approval, use the revision returned by upload and run `generate-subtitles --work-id <id> --revision <rev> --execution-mode platform --json '{"source":"video","video":{"unitId":"uni_...","shotId":"sht_..."},"confirmPlatform":true}'`. The CLI waits by default. With `--no-wait`, use `wait-job` on the returned job. Read back the work to check the selected shot's cues. If timestamps are already available, write them directly without ASR.
 
-Use platform generation when the creator does not want to configure multimodal providers and prompts, and wants structured work output validated by the server. Before calling, use `quote` to check the estimated credits. Required fields for each endpoint are listed below; see `references/work-format.md` section 8 for the full reference.
+Use platform generation when the creator does not want to configure multimodal providers and prompts, and wants structured work output validated by the server. Before each paid action, obtain a valid `quote` for the current input and scope. Show `finalCredits` and wait for explicit approval. If the quote expires or the scope changes, stop and request a new quote and approval. Required fields for each endpoint are listed below; see `references/work-format.md` section 8 for the full reference.
 
-1. `node "${SKILL_DIR}/scripts/makucut.mjs" quote --json '{"capability":"creative_script","count":1,"mode":"platform"}'` — check estimated credits and balance.
+1. `node "${SKILL_DIR}/scripts/makucut.mjs" quote --json '{"capability":"creative_script","count":1,"mode":"platform"}'` — illustrates the quote format only. Text pricing can vary with input length.
 2. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-ideas --json '{"prompt":"A pocket watch running backwards in a rainy-night repair shop","genre":"other"}'` — generate 5 structured idea cards. **Required: `prompt`, `genre`.**
 3. `node "${SKILL_DIR}/scripts/makucut.mjs" refine-outline --work-id <wrk_...> --revision <rev> --json '{"instruction":"Tighten the opening and strengthen the twist"}'` — refine the outline. **Required: `instruction`.**
 4. `node "${SKILL_DIR}/scripts/makucut.mjs" split-units --work-id <wrk_...> --revision <rev> --json '{"targetUnitCount":4,"replaceExisting":false}'` — split into production units and create placeholder asset cards.
 5. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-subtitles --work-id <wrk_...> --revision <rev> --json '{"source":"outline","language":"en"}'` — generate subtitles from the outline, script, or voiceover. Use `source: "script"` when you already have dialogue text and want it assigned by shot. Use `source: "voice"` to transcribe the actual voiceover; submit the async job and call `wait-job`.
 6. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-assets --work-id <wrk_...> --revision <rev> --json '{"scope":"missing"}'` — batch-generate asset images asynchronously; returns `job.id`.
-7. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"mode":"storyboard_only","scope":"missing","instruction":"Optional: notes for re-splitting or redrawing"}'` — in platform mode, **split the storyboard first** (`mode: "storyboard_only"`, 1 credit). Use `wait-job` after it returns `job.id`.
-8. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"mode":"frames_only","scope":"missing"}'` — then generate reference frames for missing shots (`mode: "frames_only"`, billed per image). **Platform mode does not support `storyboard_and_frames` and returns `400`; the combined mode is only available through the legacy server-side BYOK path (being removed).**
-9. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-audio --work-id <wrk_...> --revision <rev> --json '{"kind":"voice","prompt":"Optional voice or music style notes"}'` — asynchronously generate voiceover or BGM. **Required: `kind` = `voice | bgm`.**
+7. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"mode":"storyboard_only","scope":"missing","instruction":"Optional: notes for re-splitting or redrawing"}'` — in platform mode, **split the storyboard first** (`mode: "storyboard_only"`, quoted as `creative_script`). Use `wait-job` after it returns `job.id`.
+8. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-shots --work-id <wrk_...> --unit-id <uni_...> --revision <rev> --json '{"mode":"frames_only","scope":"missing"}'` — then generate reference frames for missing shots (`mode: "frames_only"`, quoted as `shot_frame` for the pending selection). **Platform mode does not support `storyboard_and_frames` and returns `400`; the combined mode is only available through the legacy server-side BYOK path (being removed).**
+9. `node "${SKILL_DIR}/scripts/makucut.mjs" generate-audio --work-id <wrk_...> --revision <rev> --json '{"kind":"voice","prompt":"Optional voice or music style notes"}'` — after cost approval, asynchronously generate voiceover or BGM, or submit a platform song. **Required: `kind` = `voice | bgm | song`.** For MV prefer `generate-music`. The low-level `generate-audio` song path also requires JSON `"confirmPlatform":true` after quote approval, even if billing mode is omitted. A `needs_platform_confirmation` result means nothing was submitted. Stop on cancellation or failure. For an existing song use `upload-audio --kind voice` at zero credits.
 10. `node "${SKILL_DIR}/scripts/makucut.mjs" wait-job --job-id <job_...>` — poll an async job until it reaches a terminal state. Failure, timeout, or `pending_reconcile` exits with code `2`.
 
 ### ASR transcription quota and the 402 contract
