@@ -77,6 +77,9 @@ export function failureOutput(command, error) {
   const isNetwork = error?.name === 'MakucutTransportError';
   const code = isHttp ? stableCode(error.code, 'HTTP_ERROR') : isNetwork ? 'NETWORK_ERROR' : 'CLI_ERROR';
   const context = numericContext(error?.context);
+  if (command === 'upload-recording' && error?.status === 413 && error.context?.traceId) {
+    context.traceId = error.context.traceId;
+  }
   const jobId = safeId(error?.context?.jobId, 'job_');
   if (jobId) context.jobId = jobId;
   return {
@@ -87,7 +90,8 @@ export function failureOutput(command, error) {
     error: {
       kind: isHttp ? 'http' : isNetwork ? 'transport' : 'cli',
       code,
-      message: isHttp ? cleanMessage(error.message, 'API request failed.')
+      message: error?.name === 'RecordingLimitError' ? error.message
+        : isHttp ? cleanMessage(error.message, 'API request failed.')
         : isNetwork ? 'Unable to reach the Makucut API.' : 'Command failed. Check the options and local files.',
       fieldPath: field(error?.operation?.fieldPath ?? error?.context?.fieldPath ?? error?.context?.field ?? error?.context?.issues?.[0]?.path),
       retryPolicy: retryPolicy(code),

@@ -211,17 +211,23 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
     async 'generate-music'(input, account) {
       const { workId, payload } = input;
       const revision = await resolveRevision(workId, input.revision);
+      const kind = payload.kind ?? 'bgm';
+      if (!['song', 'bgm'].includes(kind)) throw new Error('Music kind must be song or bgm.');
       if (payload.filePath !== undefined) return wrapped('direct', await client.uploadAudioFile(
-        workId, validFilePath(payload.filePath), { kind: 'bgm', revision },
+        workId, validFilePath(payload.filePath), { kind: kind === 'song' ? 'voice' : 'bgm', revision },
       ));
       if (account.mode === 'local-worker') {
+        if (kind === 'song') throw new Error('Local music targets BGM. Upload the MV song with upload-audio --kind voice.');
         if (account.features?.localWorkerMusicEnabled !== true) {
           throw new Error('Upload music generated on your device with filePath, or explicitly select platform mode.');
         }
         if (payload.prompt) await client.patchWork(workId, revision, { audioMaster: { bgm: { prompt: payload.prompt } } });
         return wrapped(account.mode, await localJob(input, 'music', { target: 'music' }));
       }
-      const queued = await client.generateAudio(workId, revision, { ...payload, kind: 'bgm', billingMode: 'platform' });
+      const queued = await client.generateAudio(workId, revision, {
+        ...payload, kind, billingMode: 'platform',
+        ...(kind === 'song' ? { confirmPlatform: input.confirmPlatform } : {}),
+      });
       return wrapped(account.mode, await finishJob(queued, input));
     },
 
@@ -399,8 +405,10 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
   };
 
   return Object.freeze(Object.fromEntries(WORKFLOW_COMMANDS.map((command) => [command, async (options = {}) => {
+    if ((command === 'split-shots' || command === 'render-shot-frames') && options.unitId !== undefined) {
+      nonempty(options.unitId, 'unitId');
+    }
     if (command === 'render-shot-frames') {
-      if (options.unitId !== undefined) nonempty(options.unitId, 'unitId');
       const data = options.payload;
       if (data !== undefined && (!data || typeof data !== 'object' || Array.isArray(data))) {
         throw new Error('Provide an object with optional shotIds.');
@@ -415,7 +423,8 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
       }
     }
     const { confirmPlatform, requestId, ...payload } = options.payload ?? {};
-    const input = { ...options, payload, requestId: options.requestId ?? requestId };
+    const input = { ...options, payload, confirmPlatform: options.confirmPlatform ?? confirmPlatform,
+      requestId: options.requestId ?? requestId };
     assertNoInlineMedia(input.payload);
     if (command !== 'generate-ideas') nonempty(input.workId, 'workId');
     const fileOnly = command === 'generate-music' && input.payload.filePath !== undefined;

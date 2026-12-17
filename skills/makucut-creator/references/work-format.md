@@ -22,7 +22,7 @@ This is a compact field reference for external agents that read and write Makucu
 | `genre` | `string` | **Required on create (no server default)**: genre ID; use `"other"` for unknown or custom values |
 | `directorStyle` | `string` | **Required on create (no server default)**: style ID; use `"other"` for unknown or custom values |
 | `aspectRatio` | `"9:16" \| "16:9" \| "1:1"` | Frame ratio; defaults to `"9:16"` |
-| `outline` | `{ hook, progression, ending, notes }` | Four-part work outline |
+| `outline` | `{ hook, progression, ending, notes }` | Four-part work outline. For MV see the treatment below |
 | `audioMaster` | `AudioMaster` | Main voiceover, full-work BGM, and subtitle controls |
 | `assets` | `AssetCard[]` | Work asset cards |
 | `units` | `ProductionUnit[]` | Production units and shot sequences |
@@ -32,6 +32,51 @@ This is a compact field reference for external agents that read and write Makucu
 `create-work` requires explicit `title`, `genre`, and `directorStyle`. If an external agent sends a `genre`, `directorStyle`, or `unit.recipe.presetId` that is not in the platform presets, the server does not return `400` for an enum mismatch. It normalizes the value to the safe fallback `"other"` and keeps the custom description in an allowed notes field.
 
 ---
+
+## MV song and visual plan
+
+Use the following Bash example with Node 22+, jq, a configured Creator CLI, a 15-second song and four PNGs. Confirm settings before creating. For an existing work read its revision and skip completed steps. Stop on conflict. Never replay a submission with unknown status.
+
+The main song uses the voice slot. Store lyrics separately from style. Write all timed cues in milliseconds. Send a top-level MV treatment with ordered, non-overlapping sections. The server derives `outline.fountain`. Outline text alone leaves `outline.present` blocked and unit creation returns 409.
+
+```bash
+set -euo pipefail
+mc() { node "$SKILL_DIR/scripts/makucut.mjs" "$@"; }
+mc manifest >/dev/null
+out=$(mc create-work --json '{"title":"Dawn","genre":"other","directorStyle":"other","subType":"mv","pipelineId":"mv_song_v1","configConfirmed":true,"musicIntent":"indie_rock"}')
+w=$(jq -er .work.id <<<"$out")
+rev=$(jq -er .work.revision <<<"$out")
+write_mv() {
+  out=$(mc "$@" --work-id "$w" --revision "$rev")
+  rev=$(jq -er '.work.revision // .revision' <<<"$out")
+}
+write_mv patch-work --json '{"audioMaster":{"subtitles":{"scriptText":"Night\nWind\nLight\nSun\nDay"}}}'
+write_mv upload-audio --kind voice --file song.wav
+write_mv patch-work --json "$(jq -nc '{audioMaster:{subtitles:{cues:["Night","Wind","Light","Sun","Day"]|to_entries|map({id:("cue_mv_line_"+(.key|tostring)),text:.value,startMs:(.key*3000),endMs:((.key+1)*3000)})}}}')"
+write_mv patch-work --json '{"treatment":{"kind":"mv","conceptSummary":"Dawn","visualMotifs":["Pier"],"sections":[{"id":"verse","sectionLabel":"Verse","startMs":0,"endMs":15000,"lyricExcerpt":"Night","visualTreatment":"Sunrise over the pier","pacingNote":"Slow"}]}}'
+mc get-work --work-id "$w" --select work.treatment
+mc state --work-id "$w" --select nextPrimaryAction | grep -x upsert-unit
+write_mv upsert-unit --json '{"title":"Dawn","nodeType":"watch"}'
+u=$(jq -er .unit.id <<<"$out")
+shot() {
+  write_mv upsert-shot --unit-id "$u" --json "$1"
+  s=$(jq -er .shot.id <<<"$out")
+  write_mv upload-shot --unit-id "$u" --shot-id "$s" --slot referenceFrame --file "$2"
+}
+shot '{"title":"Night","startMs":0,"endMs":5000,"framePrompts":{"motionType":"static","startFrame":"Pier"}}' 1.png
+shot '{"title":"Sun","startMs":5000,"endMs":10000,"framePrompts":{"motionType":"action","startFrame":"Dark sky","action":"Sun rises","endFrame":"Light sky"}}' 2.png
+write_mv upload-shot --unit-id "$u" --shot-id "$s" --slot endFrame --file end.png
+shot '{"title":"Day","startMs":10000,"endMs":15000,"framePrompts":{"motionType":"static","startFrame":"Bright pier"}}' 3.png
+mc preview-manifest --work-id "$w" | jq -e '.playable and (.subtitles.cues|length == 5) and ([.shots[].endImage.status] == ["missing","ready","missing"])'
+job=$(mc export-video-pack --work-id "$w" --revision "$rev" --select job.id)
+mc wait-job --job-id "$job"
+```
+
+For an action shot use `--slot endFrame` on that shot only. Check the exported pack for three first images and only one `endFramePath` on the middle shot.
+
+**Optional platform song instead of upload.** Check that CLI help explicitly supports song mode. Older versions of `generate-music` always request BGM. Quote with `mc quote --json '{"capability":"music","count":1,"mode":"platform"}'`. Only after explicit cost approval, replace the upload with `mc generate-music --work-id "$w" --revision "$rev" --execution-mode platform --json '{"kind":"song","musicStylePrompt":"Indie rock","confirmPlatform":true}'`. Reuse saved lyrics. Wait for success, read back the song and refresh `rev` with `get-work --select work.revision` before timing. Local Worker music targets BGM. Never switch to platform automatically.
+
+**Low-level compatibility.** For `generate-audio` with `kind: "song"`, first quote one music generation and obtain explicit approval. Only then include `"confirmPlatform":true` in the JSON. The CLI consumes this boolean locally. A quote alone does not confirm. Missing or false confirmation returns `needs_platform_confirmation` with no generation request. On cancellation stop. On timeout or failure check the original job or work before any new approval. Never resubmit automatically or substitute BGM. Older CLIs may submit directly without this check.
 
 ## 2. `audioMaster` (voiceover / BGM / subtitles)
 
@@ -87,7 +132,7 @@ Key constraints:
 - **Assign subtitles by shot yourself.** If you already have a script, call `generate-subtitles` with `source: "script"`; when shots exist, time is assigned per shot at 0 platform credits. The synchronous response is `{ subtitles, revision }`; read it back, adjust cues, and write them again.
 - **Generate voiceover and subtitles in one call.** Use `generate-audio` with `kind: "voice"`, `includeSubtitles: true`, and `scriptText`. The audio track and cues are written in the same revision. Omit `voicePresetId` for the default voice, or pass a CosyVoice voice ID that supports timestamps in the selected region.
 - **Transcribe an existing recording.** Upload a separate voiceover, then call `generate-subtitles` with `source: "voice"`. Add `preserveScriptText: true` to keep an existing script; timed cues still come from the recording. If no script exists, recognized text is written.
-- **Voice generation** is quoted as `voice_line` (platform credits, 1 credit per line). The legacy DashScope BYOK path is being removed; for local voice, generate on your machine and upload the audio instead. **ASR transcription** costs no credits but consumes the account's ASR quota (see 2b). Both return `202 { job, replayed }`; use `wait-job` until success, then read `get-work --select work.audioMaster`. Generated MP3 files are available at `GET /api/v1/works/:workId/media/<voice.file.fileId>.mp3` with work authorization.
+- **Voice generation** is quoted as `voice_line` (show the current quote’s `finalCredits` and obtain approval before submitting). The legacy DashScope BYOK path is being removed; for local voice, generate on your machine and upload the audio instead. **ASR transcription** costs no credits but consumes the account's ASR quota (see 2b). Both return `202 { job, replayed }`; use `wait-job` until success, then read `get-work --select work.audioMaster`. Generated MP3 files are available at `GET /api/v1/works/:workId/media/<voice.file.fileId>.mp3` with work authorization.
 - SRT can be converted to cues for import or standalone rendering. When merging multiple voice segments, convert each segment's timestamps to the global timeline first and resolve adjacent overlaps.
 
 ```json
@@ -212,6 +257,7 @@ Allowed `role` values when uploading files for each `kind` (the CLI accepts `--r
   ```
 - `assetIds`: referenced asset-card IDs (`ast_*`)
 - `prompt`: shot image description (optional in bring-your-own-generation mode; may contain your own description)
+- `framePrompts`: when provided, include `motionType` and `startFrame`. For `action` include the action description. Use `endFrame` for the last image prompt.
 - `referenceFrame`: `{ startFrame: MediaFileRef | null, endFrame: MediaFileRef | null }`
 - `videoClip`: `MediaFileRef | null`
 
@@ -223,13 +269,13 @@ All media uploads use `multipart/form-data`. The CLI should send the current rev
 
 | Category | Supported formats | Per-file limit | Endpoint and key form fields |
 | --- | --- | --- | --- |
-| Shot reference frame | PNG / JPEG / WebP | **≤ 10 MiB** | `POST /api/v1/works/:workId/units/:unitId/shots/:shotId/upload` (`file`, optional `slot=referenceFrame`) |
+| Shot reference frame | PNG / JPEG / WebP | **≤ 10 MiB** | `POST /api/v1/works/:workId/units/:unitId/shots/:shotId/upload` (`file`, `slot=referenceFrame` for first or `slot=endFrame` for last) |
 | Shot short video | MP4 / WebM | **≤ 20 MiB** | `POST /api/v1/works/:workId/units/:unitId/shots/:shotId/upload` (`file`, optional `slot=videoClip`) |
 | Asset-card image | PNG / JPEG / WebP | **≤ 10 MiB** | `POST /api/v1/works/:workId/assets/:assetId/upload` (`file`, `role`, optional `replaceFileId`) |
 | Asset-card sound effect | MP3 / WAV / M4A / OGG / WebM | **≤ 20 MiB** (≤ 30s) | `POST /api/v1/works/:workId/assets/:assetId/upload` (`file`, `role=audio`) |
-| Full-work voiceover / BGM | MP3 / WAV / M4A / OGG / WebM | **≤ 20 MiB** | `POST /api/v1/works/:workId/audio/upload` (`file`, `kind=voice\|bgm`) |
+| Full-work voiceover or MV song (voice) / BGM | MP3 / WAV / M4A / OGG / WebM | **≤ 20 MiB** | `POST /api/v1/works/:workId/audio/upload` (`file`, `kind=voice\|bgm`) |
 
-After a shot reference frame or video clip is uploaded, the server realigns that shot's `renderedInputHash` (clearing the `stale` state) and increments the work `revision`.
+An end frame changes only the last image and revision, preserving stale status. After a first frame or video clip is uploaded, the server realigns that shot's `renderedInputHash` (clearing the `stale` state) and increments the work `revision`.
 
 ---
 
@@ -320,16 +366,16 @@ node "${SKILL_DIR}/scripts/makucut.mjs" update-sharing --work-id <wrk_...> --vis
 | `generate-subtitles` | `POST /api/v1/works/:workId/subtitles/generate` | `source` (`"outline" \| "script" \| "voice"`) | `language` (default `"zh"`), `preserveScriptText` (keep the script when transcribing a recording) |
 | `generate-assets` | `POST /api/v1/works/:workId/assets/generate-batch` | None (empty object defaults to `scope: "missing"`) | `scope` (`"missing" \| "all"`), `assetIds` |
 | `generate-shots` | `POST /api/v1/works/:workId/units/:unitId/shots/generate` | `mode` (platform mode uses `"storyboard_only"` or `"frames_only"`, in two steps) | `scope` (`"missing" \| "stale_and_missing" \| "all"`), `shotIds`, `instruction` |
-| `generate-audio` | `POST /api/v1/works/:workId/audio/generate` | `kind` (`"voice" \| "bgm"`) | `prompt`, `durationMs`, `voicePresetId`; pass `includeSubtitles: true` and `scriptText` to produce a synchronized timeline |
+| `generate-audio` | `POST /api/v1/works/:workId/audio/generate` | `kind` (`"voice" \| "bgm" \| "song"`) | `musicStylePrompt`, `lyrics`, `prompt`, `durationMs`, `voicePresetId`; pass `includeSubtitles: true` and `scriptText` to produce a synchronized timeline |
 | `asr-quota` | `GET /api/v1/billing/asr-quota` | None | Only call when the user asks or when diagnosing a `402` |
 | `payments-catalog` | `GET /api/v1/payments/catalog` | None | Returns `{ enabled, skus }` |
 | `create-checkout` | `POST /api/v1/payments/checkout` | `sku`, `returnUrl` (same-origin absolute path; CLI default `/me`) | `origin` header (defaults to the current API origin) |
 
 `capability` enum: `creative_ideas | creative_script | asset_image | shot_frame | voice_line | music | sfx_audio | video_clip`.
 
-> **Platform mode splits shots in two steps:** first run `generate-shots --json '{"mode":"storyboard_only","scope":"missing"}'` (1 credit), then run `{"mode":"frames_only","scope":"missing"}` for first-frame reference images. Passing `storyboard_and_frames` in platform mode returns `400` (`PLATFORM_SHOTS_COMBINED_NOT_SUPPORTED`); the combined mode is available only through the legacy server-side BYOK path, which is being removed. Do not use it for new work.
+> **Platform mode splits shots in two steps:** first run `generate-shots --json '{"mode":"storyboard_only","scope":"missing"}'` for text, then run `{"mode":"frames_only","scope":"missing"}` for first-frame reference images. Get separate valid quotes for `creative_script` and `shot_frame`. Confirm each scope and its `finalCredits` with the user before submission. Passing `storyboard_and_frames` in platform mode returns `400` (`PLATFORM_SHOTS_COMBINED_NOT_SUPPORTED`); the combined mode is available only through the legacy server-side BYOK path, which is being removed. Do not use it for new work.
 
-> **Membership and credit packs:** platform generation is quoted in credits. Credit packs are one-time utility purchases. Membership is Free / Creator / Studio; Creator and Studio are **monthly recurring subscriptions** (US$9.90/month and US$19.90/month) that auto-renew until canceled, with access through the current billing period. `membership_passes` are manual/comp grants only. Membership does **not** include consumable credits; platform generation is still billed against credit packs. Membership is planned but **not yet purchasable**, and workflow limits are proposed. Do not promise specific limits, unlimited generation, or that membership is on sale.
+> **Membership and credit packs:** platform generation is quoted in credits. Credit packs are one-time utility purchases. Membership is Free / Creator / Studio; Creator and Studio are **monthly recurring subscriptions** (US$9.90/month and US$19.90/month) that auto-renew until canceled, with access through the current billing period. `membership_passes` are manual/comp grants only. Membership does **not** include consumable credits; platform generation is still billed against credit packs. Membership is planned but **not yet purchasable**. Do not promise specific limits, unlimited generation, or that membership is on sale.
 
 ---
 
