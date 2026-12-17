@@ -1,0 +1,15 @@
+SIMULATED ONLY / 仅为模拟清单
+work-demo | revision 2 | 00:00–00:12
+No archive or media is included. These names are examples, not a pack schema.
+此处没有压缩包或媒体。示例文件名不代表实际制作包规范。
+
+work.txt                  work-demo, revision 2, first sunrise / 第一次日出
+shots.txt                 S1 0–3 s | S2 3–7 s | S3 7–12 s
+references/S1.png         wet window / 湿橱窗
+references/S2-start.png   eyes down / 垂眼
+references/S2-end.png     eyes raised, body still / 抬眼，身体不转
+references/S3.png         first sunrise / 初见日出
+audio/ambience.wav        shop hum and a last drip / 店内低鸣和最后一滴雨声
+subtitles/captions.srt    7–12 s | My first sunrise. / 第一次看见日出。
+manifest.txt              work-demo, revision 2, inventory and file digests to verify
+                         作品、修订 2、文件清单及待核对的各文件摘要
