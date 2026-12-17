@@ -101,7 +101,7 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `604955f` | Published install baseline | 68 |
+| Creator sync `bce1f80` | Published install baseline | 68 |
 | Creator sync `3f4c60b` | Previous baseline | 67 |
 | Creator sync `017218c` | Earlier baseline | 58 |
 
