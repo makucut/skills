@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `3f4c60b`, Node.js 22+. Check the installed
+Baseline: Creator sync `604955f`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -24,10 +24,10 @@ Use the following labels in both languages.
 - **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
-## Maintainer baseline (2026-12-17)
+## Maintainer baseline (2026-12-18)
 
-Creator sync `3f4c60b` replaces tree `401b1932089d86662936cc9fe104224ce4d80336`
-with `41ddd93b7d89497378e9f36782c2a5bab9143ea7`.
+Creator sync `604955f` replaces tree `41ddd93b7d89497378e9f36782c2a5bab9143ea7`
+with `fd06916e0b6c3c67a867815850daa03f2b1070af`.
 All twenty files match the reviewed release snapshot. Keep the source composition
 and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.
@@ -43,6 +43,7 @@ document and digest. Saving a table does not generate media.
 | Expired membership | Use basic or custom prompts on the page manually or with an authorized agent. No advanced matching or automatic Worker key use. Inspect in-flight work before continuing. | 过期后可手动或授权 Agent 操作页面，使用基础或自定义提示词。禁用高级匹配和 Worker 自动用密钥。先核实在途作业状态。 |
 | Video | Neither path generates video. Existing clips can be uploaded and their audio transcribed with explicit platform approval. | 平台及本机 Worker 均不生成视频。已有视频可上传，经用户明确同意后可走平台转写。 |
 | Platform frames | Confirm one unit and frame role with a signed selection quote. Stop if unsupported or only an estimate is available. Never switch modes automatically. | 平台镜帧按单元、首帧或尾帧分别确认选镜签名报价。站点不支持或仅有估价时停止，不自动切换执行方式。 |
+| SRT comparison | Use `compare-srt` for read-only per-line timing diff on any MV timing status, including confirmed works. Direct overwrite of confirmed timing remains blocked. | 使用 `compare-srt` 对任意校时状态（含已确认版本）的 MV 做只读逐句时间差比对。已确认校时仍禁止直接覆盖。 |
 | Recovery | Stop on failure or pause. On 409 preserve local results and merge. For pending_reconcile retain the job ID and check Studio with the user. | 失败或暂停即停。409 保留本机结果，拉新合并。待对账时保留作业编号，请用户回 Studio 核对。 |
 
 Check advanced matching and Worker access separately. Missing eligibility
@@ -137,7 +138,7 @@ node --test skills/makucut-creator/tests/config.test.mjs
 git diff --check
 ```
 
-Expect 67 unique advertised commands matching dispatch, 3 shared README
+Expect 68 unique advertised commands matching dispatch, 3 shared README
 commands, 42 Creator and 6 format example names, and 29 guidance names.
 The check covers explicit CLI invocations and the guidance table and stops.
 Review flags, input semantics and bilingual policy wording separately.
