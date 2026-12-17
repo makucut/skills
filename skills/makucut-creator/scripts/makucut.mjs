@@ -31,6 +31,7 @@ Discovery & Account:
   manifest                                             GET /api/v1/agent/manifest
   whoami                                               GET /api/v1/me
   presets                                              GET /api/v1/presets
+  compare-srt --work-id <id> --file <input.srt>
   preflight-srt --work-id <id> --file <input.srt>
   save-srt --work-id <id> --file <input.srt> --revision <n> --digest <sha256> --save-draft
   export-srt --work-id <id> --out <new.srt>
@@ -573,6 +574,7 @@ async function main() {
     case 'whoami':
       result = await client.whoami();
       break;
+    case 'compare-srt':
     case 'preflight-srt':
     case 'save-srt':
     case 'export-srt':
