@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `017218c`, Node.js 22+. Check the installed
+Baseline: Creator sync `3f4c60b`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -24,12 +24,12 @@ Use the following labels in both languages.
 - **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
-## Maintainer baseline (2026-12-15)
+## Maintainer baseline (2026-12-17)
 
-Creator sync `017218c` replaces tree `179de57cc4e4937814fedbffc8f3140b5bb7afb3`
-(public snapshot `faf3def`) with `401b1932089d86662936cc9fe104224ce4d80336`.
-All eleven files match the reviewed source snapshot. Keep the source commit and
-destination commit paired in the internal release record. Compare both trees
+Creator sync `3f4c60b` replaces tree `401b1932089d86662936cc9fe104224ce4d80336`
+with `41ddd93b7d89497378e9f36782c2a5bab9143ea7`.
+All twenty files match the reviewed release snapshot. Keep the source composition
+and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.
 The six MV table commands are client capabilities only. Stop unless the selected
 site returns schema version 1, catalogVersion and cards through `mv-presets`.
@@ -65,6 +65,27 @@ by upload and read back the selected shot. For metered work obtain quote approva
 Stop on `needs_platform_confirmation`. Do not assume lower-level commands
 implement the workflow gate. Inspect paused jobs and saved results before any
 further action. Unknown status never justifies a new submission.
+
+## MV audio decisions
+
+Ask whether the creator has a recording, wants a new sung track or needs
+background music. Verify the installed help includes both `mv_song_v1` and
+the raw `generate-audio` song confirmation rule. Older workflows may produce
+BGM or omit the low-level gate. Stop new song generation on a mismatch.
+
+- Confirm rights and upload an existing song with `upload-audio --kind voice`.
+  For background music use the BGM slot. Worker music targets BGM only.
+- For a new song save lyrics separately from `musicStylePrompt`. Prefer
+  `generate-music --execution-mode platform` with JSON `"kind":"song"`.
+  Omitting kind defaults to BGM. Quote the specific job, show the cost and
+  wait for explicit human approval before setting JSON `"confirmPlatform":true`.
+  Both this song path and raw `generate-audio` song mode check the boolean.
+  Neither verifies human consent. Apply the same cost policy to paid BGM.
+- Stop on `needs_platform_confirmation` even with exit code 0. After a timeout
+  check the original job or Studio. Never submit again to discover its status.
+- Read back the revision, then align lyric cues in milliseconds. Save ordered
+  `treatment.sections` before units. Use `--slot endFrame` only for action shots.
+  See the [MV example](skills/makucut-creator/references/work-format.md#mv-song-and-visual-plan).
 
 ## Guide one decision at a time
 
@@ -116,8 +137,8 @@ node --test skills/makucut-creator/tests/config.test.mjs
 git diff --check
 ```
 
-Expect 58 unique advertised commands matching dispatch, 3 shared README
-commands, 32 Creator and 6 format example names, and 29 guidance names.
+Expect 67 unique advertised commands matching dispatch, 3 shared README
+commands, 42 Creator and 6 format example names, and 29 guidance names.
 The check covers explicit CLI invocations and the guidance table and stops.
 Review flags, input semantics and bilingual policy wording separately.
 Expect zero test failures and no whitespace errors. Check links and compare both languages for the same decisions and stops.

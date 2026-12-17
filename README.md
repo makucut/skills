@@ -73,6 +73,12 @@ Requires Node.js 22+. Run this in your project:
 npx skills add makucut/skills
 ```
 
+For Claude Code 2.1.275 and later, install the plugin directly from the marketplace:
+
+```text
+/plugin install makucut --marketplace makucut/skills
+```
+
 Select `makucut-creator`, `makucut-collaborator`, or another required Skill and the target agent. Non-interactive examples:
 
 ```bash
@@ -91,6 +97,15 @@ npx skills add makucut/skills --list
 
 Skills are installed into your agent's skill directory, for example `.agents/skills/<skill-name>` or `~/.config/opencode/skills/<skill-name>`. Use the actual `SKILL.md` directory as `SKILL_DIR`.
 
+## Version status
+
+| Version | Status | Commands |
+| --- | --- | ---: |
+| Creator sync `3f4c60b` | Published install baseline | 67 |
+| Creator sync `017218c` | Previous baseline | 58 |
+
+Use the quick start below with the published baseline. Before advising a user, run the installed `node "$SKILL_DIR/scripts/makucut.mjs" --help` and compare it with this table. A larger advertised command list is not permission to execute an unreviewed workflow.
+
 ## Creator quick start
 
 First complete steps 1–3 under “Access, keys, and costs” below. Enter the delegation token only at the hidden terminal prompt.
@@ -104,6 +119,22 @@ node "$SKILL_DIR/scripts/makucut.mjs" whoami
 `MAKUCUT_BASIC_AUTH` is only for development sites behind outer Basic Auth; use the raw `user:pass` format.
 
 > The example connects to production. For an approved test site, use its administrator-provided address with `connect --base-url` and a separate private `--config` file outside the repo. Use that same file for every test command. Saved connections take precedence over `MAKUCUT_BASE_URL`.
+
+## Choosing music for an MV
+
+Tell your agent which of these you want before it makes a request.
+
+| Your goal | What the agent should do |
+| --- | --- |
+| “Use my recording.” | Confirm you have permission to use it. Upload with `upload-audio --kind voice`. This is the main song slot. Uploading costs zero credits and generates nothing. |
+| “Add background music.” | Use `--kind bgm` with `upload-audio` for a file. For new music, `generate-music` defaults to background music (BGM). Local Worker music also targets BGM. |
+| “Sing my lyrics.” | Save the lyrics separately from the style (`musicStylePrompt`). After approval, use `generate-music --execution-mode platform` with JSON `"kind":"song"`. |
+
+**Check the installed version first.** Run `node "$SKILL_DIR/scripts/makucut.mjs" --help` and look for both `mv_song_v1` and the line about raw `generate-audio` song confirmation. If either is missing, stop new song generation. Older versions may produce BGM or skip a confirmation check. You can still upload an existing song if supported.
+
+**Before spending**, ask for a `quote`, review the work, track type and cost, then explicitly approve that request. A quote alone grants no permission. Only after approval may the agent set JSON `"confirmPlatform":true` for a platform song. Both song commands check this flag. The CLI cannot verify your consent. Paid BGM also needs approval.
+
+If you see `needs_platform_confirmation`, nothing was submitted even if the command exited successfully. After a timeout, check the original job or Studio before doing anything else. Do not resubmit. See the [timed lyrics and frame example](skills/makucut-creator/references/work-format.md#mv-song-and-visual-plan).
 
 ## Frame generation and version compatibility
 
