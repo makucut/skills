@@ -24,9 +24,9 @@ test('overview and every listed command work without config, credentials, fetch 
   const { stdout, status } = help('--help');
   assert.equal(status, 0);
   assert.match(stdout, /<command> --help/);
-  const commands = new Set(Array.from(stdout.matchAll(/^  ([a-z][a-z-]+)(?: |$)/gm), m => m[1]));
+  const commands = new Set(Array.from(stdout.matchAll(/^  ([a-z][a-z0-9-]+)(?: |$)/gm), m => m[1]));
   commands.delete('node');
-  assert.equal(commands.size, 68);
+  assert.equal(commands.size, 69);
   for (const name of commands) {
     const page = help(name, '--help');
     assert.equal(page.status, 0, name + page.stderr);

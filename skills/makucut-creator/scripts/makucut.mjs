@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { renderReviewMp4FromPack } from './makucut-review-mp4.mjs';
 import { runSrt } from './makucut-srt.mjs';
 import { compareCard } from './makucut-compare.mjs';
 import { commandHelp } from './makucut-help.mjs';
@@ -75,6 +78,7 @@ Mode A — Direct Upload & Editing (0 Credits):
   adopt-recording --work-id <id> --candidate-id <id> --file-id <id> --revision <n> --idempotency-key <key> --confirm (instrumental clears subtitles)
   upload-audio --work-id <id> --kind voice|bgm --file <path> [--revision <n>]
   export-video-pack --work-id <id> [--revision <n>] [--json '{}']
+  export-review-mp4 (--pack <video-pack.zip> | --work-id <id>) --out <review.mp4> [--watermark <text>] [--no-subtitles] [--fps <n>] [--dry-run]
   submit-candidate --work-id <id> --revision <n> [--json '{}']
   update-sharing --work-id <id> [--visibility h5_only|public_materials|code_materials] [--allow-download] [--consent-confirmed] [--access-code <code>] [--json '{}']
 
@@ -139,7 +143,7 @@ Payload & Output options:
 
 // Only two-space command rows are invocations. Keep overview and detail syntax in sync.
 const commands = new Map();
-for (const [line, name] of USAGE.matchAll(/^  ([a-z][a-z-]+)\b.*$/gm)) {
+for (const [line, name] of USAGE.matchAll(/^  ([a-z][a-z0-9-]+)\b.*$/gm)) {
   if (name === 'node') continue;
   if (!commands.has(name)) commands.set(name, []);
   commands.get(name).push(line);
@@ -505,6 +509,30 @@ async function main() {
     return;
   }
 
+  if (command === 'export-review-mp4' && typeof flags.pack === 'string' && flags.pack.trim()) {
+    const packPath = flags.pack.trim();
+    const outPath = typeof flags.out === 'string' && flags.out.trim()
+      ? flags.out.trim()
+      : `${basename(packPath, '.zip')}-review.mp4`;
+    const subtitles = flags['no-subtitles'] === true
+      ? false
+      : parseOptionalBool(flags.subtitles) ?? true;
+    result = await renderReviewMp4FromPack({
+      packPath,
+      outputPath: outPath,
+      ...(typeof flags.watermark === 'string' && flags.watermark.trim() ? { watermark: flags.watermark.trim() } : {}),
+      subtitles,
+      ...(flags.fps !== undefined ? { fps: Number(flags.fps) } : {}),
+      ...(typeof flags.ffmpeg === 'string' ? { ffmpegPath: flags.ffmpeg } : {}),
+      ...(typeof flags.ffprobe === 'string' ? { ffprobePath: flags.ffprobe } : {}),
+      forceOverlay: flags['force-overlay'] === true,
+      dryRun: flags['dry-run'] === true,
+    });
+    if (machineOutput) writeJson(successOutput(command, result, result, flags));
+    else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+
   if (command === 'split-shots' && unitIdCount > 0) {
     const id = flags['unit-id'];
     if (unitIdCount !== 1 || typeof id !== 'string' || !id.trim()) {
@@ -850,6 +878,46 @@ async function main() {
       const revision = parseRevision(flags, false);
       const payload = await readJsonPayload(flags, false);
       result = await client.exportVideoPack(workId, revision, payload);
+      break;
+    }
+    case 'export-review-mp4': {
+      const workId = requireFlag(flags, 'work-id', positionals[0]);
+      const revision = parseRevision(flags, false);
+      const outPath = typeof flags.out === 'string' && flags.out.trim()
+        ? flags.out.trim()
+        : `${workId}-review.mp4`;
+      const subtitles = flags['no-subtitles'] === true
+        ? false
+        : parseOptionalBool(flags.subtitles) ?? true;
+      const queued = await client.exportVideoPack(workId, revision, {
+        includeRawAudio: true,
+        includeSubtitles: subtitles,
+      });
+      const jobId = queued?.job?.id;
+      if (!jobId) throw new Error('export-video-pack did not return job.id');
+      const done = await client.waitJob(jobId);
+      if (done?.job?.status !== 'succeeded') {
+        throw new Error(`export-video-pack job ${jobId} did not succeed: ${done?.job?.status ?? 'unknown'}`);
+      }
+      const zipBytes = await client.downloadVideoPack(workId, jobId);
+      const tempDir = await mkdtemp(join(tmpdir(), 'makucut-cli-pack-'));
+      try {
+        const tempPack = join(tempDir, `${workId}.zip`);
+        await writeFile(tempPack, zipBytes);
+        result = await renderReviewMp4FromPack({
+          packPath: tempPack,
+          outputPath: outPath,
+          ...(typeof flags.watermark === 'string' && flags.watermark.trim() ? { watermark: flags.watermark.trim() } : {}),
+          subtitles,
+          ...(flags.fps !== undefined ? { fps: Number(flags.fps) } : {}),
+          ...(typeof flags.ffmpeg === 'string' ? { ffmpegPath: flags.ffmpeg } : {}),
+          ...(typeof flags.ffprobe === 'string' ? { ffprobePath: flags.ffprobe } : {}),
+          forceOverlay: flags['force-overlay'] === true,
+          dryRun: flags['dry-run'] === true,
+        });
+      } finally {
+        await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+      }
       break;
     }
     case 'submit-candidate': {

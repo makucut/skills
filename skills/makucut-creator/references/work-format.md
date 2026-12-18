@@ -296,6 +296,11 @@ An end frame changes only the last image and revision, preserving stale status. 
 - Optional fields: `includeRawAudio` (boolean), `includeSubtitles` (boolean).
 - Returns an async `job` (`202`). After `wait-job` succeeds, download `video-pack.zip` from `GET /api/v1/works/:workId/export/video-pack/:jobId/download`.
 
+### `export-review-mp4` (local 0-credit review renderer)
+
+- Runs locally on the host with `ffmpeg`/`ffprobe` (never inside Cloud Run API) from `--pack <video-pack.zip>` or `--work-id <wrk_...>`.
+- Outputs 720p H.264 + AAC `faststart` MP4 with watermark (`--watermark`), shot badge, real-time timecode, optional subtitles (`--no-subtitles` to disable), and voice/BGM mix. Automatically falls back to pure-Node PNG `overlay` when `ffmpeg` lacks `drawtext`.
+
 ### Transfer an editable draft between sites
 
 Set the source and target origins and delegation credentials independently. Pass

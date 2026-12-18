@@ -7,6 +7,15 @@ const unitSeven = '已有九单元时先 get-work 确认第 7 单元的真实 un
 const tableBase = '先 export-table 导出当前整表，不要重建九单元；只修改第 7 单元对应行。';
 
 const guides = {
+  'export-review-mp4': {
+    goal: '在本机将 video-pack.zip 渲染为带水印与实时时间码的 720p 轻量评审 MP4（0 积分，不占用服务端 ffmpeg）',
+    before: '准备本地导出的 video-pack.zip，或指定有读权限的 --work-id；宿主机需安装 ffmpeg/ffprobe。',
+    options: '--pack <zip> 或 --work-id <id>；--out <mp4>；--watermark <文本>；--no-subtitles；--fps <n>；--dry-run。',
+    example: '--pack ./video-pack.zip --out ./review.mp4 --watermark "CLIENT REVIEW"',
+    effect: '仅在本机临时目录运行单活 ffmpeg，输出 720p H.264 + AAC faststart 评审 MP4；缺 drawtext 时自动降级为纯 PNG 叠层。',
+    recover: '确认本机已安装 ffmpeg/ffprobe 且压缩包内含 render-manifest.json；可用 --dry-run 先检查解析计划。',
+    next: '使用 ffprobe 或播放器核对音画同步与水印后发送给审片方。',
+  },
   'connection-status': {
     goal: '只读检查已保存的连接',
     before: '已有本机私有连接配置。命令不会保存配置、刷新令牌或打印密钥。',
