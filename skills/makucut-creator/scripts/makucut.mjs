@@ -504,8 +504,12 @@ async function main() {
 
   if (command === 'connect' || command === 'connection-status') {
     result = command === 'connect' ? await connectCommand(flags) : await connectionStatus(flags);
-    if (machineOutput) writeJson(successOutput(command, result, result, flags));
-    else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (machineOutput) {
+      const output = successOutput(command, result, result, flags);
+      writeJson(command === 'connection-status'
+        ? { ...output, connected: result.status === 'connected' }
+        : output);
+    } else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }
 
@@ -1021,7 +1025,9 @@ async function main() {
       ? selectPath(result, flags.select.trim()) ?? null
       : flags.quiet ? summarizeResult(result) : result;
     const output = successOutput(command, result, data, flags);
-    writeJson(output);
+    writeJson(command === 'whoami'
+      ? { ...output, authenticated: result?.authenticated === true }
+      : output);
     if (!output.ok) process.exitCode = 2;
     return;
   }

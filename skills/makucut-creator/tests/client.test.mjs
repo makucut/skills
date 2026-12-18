@@ -1211,6 +1211,42 @@ test('CLI JSON provides structured output for state, manifest, failures and job 
   assert.equal(network.json.error.code, 'NETWORK_ERROR');
 });
 
+test('CLI whoami mirrors data.authenticated at top level while keeping ok as command status', async (t) => {
+  let payload = { authenticated: true, status: 'connected', user: { id: 'usr_1' } };
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(payload));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const close = () => new Promise((resolve) => server.close(resolve));
+  t.after(() => { if (server.listening) return close(); });
+  const baseUrl = 'http://127.0.0.1:' + server.address().port;
+  const dir = await mkdtemp(join(tmpdir(), 'makucut-whoami-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const runWhoami = async () => {
+    const result = await execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'), 'whoami', '--config', join(dir, 'connection.env'),
+      '--output', 'json', '--base-url', baseUrl,
+    ], { env: { ...process.env, MAKUCUT_TOKEN: 'mc_dlg_for_whoami_test', MAKUCUT_BASIC_AUTH: '' } });
+    assert.equal(result.stderr, '');
+    return JSON.parse(result.stdout);
+  };
+
+  const authed = await runWhoami();
+  assert.equal(authed.ok, true);
+  assert.equal(authed.authenticated, true);
+  assert.equal(authed.data.authenticated, true);
+  assert.equal(authed.data.user.id, 'usr_1');
+
+  payload = { authenticated: false, status: 'anonymous', user: null };
+  const anon = await runWhoami();
+  assert.equal(anon.ok, true);
+  assert.equal(anon.authenticated, false);
+  assert.equal(anon.data.authenticated, false);
+  assert.equal(anon.data.user, null);
+});
+
 test('MV CLI completes an empty table and only applies an explicitly reviewed digest', async () => {
   const calls = [];
   const document = { scope: 'shots', workId: 'wrk_test', expectedRevision: 7, data: { shots: [], deleteIds: [] } };

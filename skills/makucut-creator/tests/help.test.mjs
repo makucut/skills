@@ -114,3 +114,11 @@ test('unknown help fails explicitly without running a command or printing untrus
   assert.match(page.error.message, /--help/);
   assert.ok(!result.stdout.includes(unknown));
 });
+
+test('help documents ok vs connected/authenticated and needs_local_text bridge', () => {
+  assert.match(help('connection-status', '--help').stdout, /connected/);
+  assert.match(help('whoami', '--help').stdout, /authenticated/);
+  assert.match(help('generate-outline', '--help').stdout, /needs_local_text.*basic-text.*--local-result-file/);
+  assert.match(help('split-shots', '--help').stdout, /needs_local_text.*basic-text.*--local-result-file/);
+  assert.match(help('render-shot-frames', '--help').stdout, /--no-wait.*run --once --work-id/);
+});

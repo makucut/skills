@@ -71,6 +71,7 @@ for (const [label, status, options] of [
     const output = JSON.parse(stdout);
     assert.equal(output.command, 'connection-status');
     assert.equal(output.ok, true);
+    assert.equal(output.connected, status === 'connected');
     assert.equal(output.data.status, status);
     assert.equal(output.data.hasToken, !options.missing && options.token !== '');
     assert.equal(output.data.origin, options.missing || options.site !== undefined ? null : origin);

@@ -47,7 +47,51 @@ Use the CLI when a terminal is available. In a chat-only client, use the same wo
 
 Pass `--execution-mode auto` to use the active membership and site settings. New local execution requires an active paid plan, positive Worker concurrency, the site switch and explicit `localWorkerAccess.eligible=true`. If access is missing or denied, offer manual text or upload existing files. Do not call a model automatically. The server checks authorization again at job creation, claim and media dispatch. The platform path uses credits for metered operations. Ask the user to approve metered work using a quote before proceeding. For platform ASR, explain the quota cost and obtain explicit approval even though the credit cost is zero. Auto never switches to platform billing. After approval set `--execution-mode platform` and include `"confirmPlatform":true` in the JSON payload, or `--execution-mode local-worker` to require member execution. A failed or timed-out local job requires inspection before any resubmission.
 
-For local text, a command can return `status: needs_local_text` with a `promptTier: basic` prompt and output format. Use the authorized Worker for this step. For `needs_manual_text`, let the user supply text. Repeat the command with `--local-result-file output.json` and the original `--revision` when editing a work. Preserve results on conflict. Local ideas can seed a work through `create-work`. Local outlines, shots and subtitle scripts are written using existing editing endpoints. This client rejects `platform_engine` as unavailable.
+For local text, a command can return `status: needs_local_text` with a `promptTier: basic` prompt and output format. Use the authorized Worker (`makucut-local-worker` Skill — install via `npx skills add makucut/skills` and select `makucut-local-worker`; see that Skill for Worker setup) for this step. For `needs_manual_text`, let the user supply text. Repeat the command with `--local-result-file output.json` and the original `--revision` when editing a work. Preserve results on conflict. Local ideas can seed a work through `create-work`. Local outlines, shots and subtitle scripts are written using existing editing endpoints. This client rejects `platform_engine` as unavailable.
+
+Minimal local text bridge (`needs_local_text` → Worker `basic-text` → validate → rerun with `--local-result-file` and original `--revision`):
+
+```bash
+# 1) Run the workflow command; capture workId, revision, and prompt fields on needs_local_text
+step=$(node "${SKILL_DIR}/scripts/makucut.mjs" split-shots --work-id "$WORK_ID" --revision "$REV" --execution-mode local-worker --output json)
+jq -e '.data.status == "needs_local_text"' <<<"$step" >/dev/null
+
+# 2) Build the Worker basic-text input JSON and run Worker basic-text (stdout is model JSON)
+jq -n --argjson s "$step" '{
+  promptTier: "basic",
+  outputSchemaVersion: 1,
+  basicPrompt: $s.data.basicPrompt,
+  workId: $s.workId,
+  revision: $s.revision,
+  subject: "split-shots"
+}' > basic-text-req.json
+node "$LOCAL_WORKER_CLI" basic-text basic-text-req.json > basic-text-out.json
+
+# 3) Parse and validate JSON structure before accepting (never treat parse/schema failure as success)
+jq -e 'type == "object" and (.units | type == "array" and length > 0)' basic-text-out.json >/dev/null
+
+# 4) Re-run the original Creator command with --local-result-file and the original --revision
+node "${SKILL_DIR}/scripts/makucut.mjs" split-shots --work-id "$WORK_ID" --revision "$(jq -r .revision <<<"$step")" --local-result-file basic-text-out.json --output json
+```
+
+Minimal local queue pairing (when no daemon Worker is running, default wait will hang):
+
+```bash
+# 1) Enqueue without blocking, then claim only this work/job with Worker run --once
+queued=$(node "${SKILL_DIR}/scripts/makucut.mjs" render-shot-frames --work-id "$WORK_ID" --unit-id "$UNIT_ID" --revision "$REV" --execution-mode local-worker --no-wait --json '{"scope":"missing"}' --output json)
+JOB_ID=$(jq -er '.job.id' <<<"$queued")
+node "$LOCAL_WORKER_CLI" run --once --work-id "$WORK_ID" --job-id "$JOB_ID"
+
+# 2) Poll completion and read back the updated work/revision
+node "${SKILL_DIR}/scripts/makucut.mjs" wait-job --job-id "$JOB_ID" --output json
+node "${SKILL_DIR}/scripts/makucut.mjs" get-work --work-id "$WORK_ID" --output json
+```
+
+**Configuration order (`configConfirmed`) and `audioPreferences`:**
+
+- Confirm work configuration (`"configConfirmed": true` in `create-work` or `patch-work`) **before** writing outline/text or splitting units.
+- If a write returns `409 WORKFLOW_PREREQUISITE_REQUIRED`, inspect `state` (or error `details.missingPrerequisites` / `details.redirectStageId`), complete the missing prerequisite (for example `patch-work --json '{"configConfirmed":true}'`, or uploading `real_audio` + `timed_subtitles` in `audio_first` works), refresh `revision`, and retry.
+- `audioPreferences` takes `voiceMode` (`"dialogue" | "narration_only" | "none"`) and booleans `voiceEnabled`, `captionsEnabled`, `bgmEnabled`. The server normalizes them by `subType` and `workflowOrder`: under `audio_first`, `narration` normalizes `voiceMode` to `"narration_only"` (or `"none"`) and `voiceEnabled` to `false`, while `mv` normalizes to `voiceMode: "none"`, `voiceEnabled: false`, `bgmEnabled: false`; under `video_first`, `"dialogue"` sets `voiceEnabled: true`, `"none"` sets `voiceEnabled: false` and `captionsEnabled: false`, and `"narration_only"` defaults `captionsEnabled` to `voiceEnabled`.
 
 Use `--file` or `filePath` for uploads. With an upgraded Worker and configured music preset, member music generation can run on-device. A local audio upload remains available when music generation is unavailable. Local subtitle transcription currently uses a voice track. Explicit platform execution supports video-source ASR.
 
@@ -84,9 +128,9 @@ For a separate private file, add `--config <path>`. The command uses the saved s
 environment fallback. It never writes settings, refreshes a token or retries. With a site and token it makes
 one read-only request to `GET /api/v1/me` at the site origin.
 
-Read `data.status` (for `connection-status`) and `data.authenticated` (for `whoami`) even when the CLI wrapper itself returns `ok: true`. For example, a synthetic `connection-status` result might
-contain `{"status":"unknown","hasToken":true,"origin":"https://creator.example","recovery":"Check the site and delegation in Studio. Reconnect privately or reissue if necessary."}`.
-Only `status: "connected"` (or `whoami` `authenticated: true`) confirms an authenticated identity. For `missing_config`, check the site and reconnect
+Read top-level `connected` / `data.status` (for `connection-status`) and top-level `authenticated` / `data.authenticated` (for `whoami`); `ok: true` only means the CLI command executed cleanly. For example, a synthetic `connection-status` result might
+contain `{"ok":true,"connected":false,"data":{"status":"unknown","hasToken":true,"origin":"https://creator.example","recovery":"Check the site and delegation in Studio. Reconnect privately or reissue if necessary."}}`.
+Only `connected: true` / `status: "connected"` (or `whoami` `authenticated: true`) confirms an authenticated identity. For `missing_config`, check the site and reconnect
 privately. For `unreachable`, check the network. A Basic challenge can indicate `gateway_blocked`.
 An anonymous response or a bare 401/403 is `unknown`. Check Studio before replacing credentials.
 The diagnostic cannot infer token type, expiry, revocation, Worker access or provider readiness.
