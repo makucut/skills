@@ -406,7 +406,7 @@ To allow only Mode A (read/write + 0-credit uploads, with platform billing physi
 - `allowedModes: ["byok"]` is a **legacy billing marker**. It only disables platform credit charges; it does not authorize Makucut to store the user's provider key. The key stays local, and uploads still use this delegation token or (after the protocol ships) a scoped Worker Token.
 - When the Worker Token protocol is available, prefer it for a Local Worker: bind it to the account and `workIds`, grant only `jobs:claim`, `jobs:heartbeat`, `assets:upload`, and `preview:write` (plus `candidates:submit` only with explicit user consent). It cannot manage keys, wallets, payments, delegations, final render, or publishing.
 
-### Agent operation and playback feedback
+### Agent operation, local-worker bridge, and playback feedback
 
 Use `--output json` to read a single stdout object. Write responses include an
 `operation` receipt with the before and after revisions, touched work paths,
@@ -414,6 +414,38 @@ entity IDs, validation findings, and the next pipeline action. Inspect
 `error.code`, `error.fieldPath`, and `error.retryPolicy` on failure. A revision
 conflict requires reading and merging the latest draft. A pending reconciliation
 requires manual review of the existing job.
+
+- **`configConfirmed` order and `WORKFLOW_PREREQUISITE_REQUIRED`:** Confirm configuration (`"configConfirmed": true` on `create-work` or `patch-work`) **before** writing outline/text or creating units. HTTP `409 WORKFLOW_PREREQUISITE_REQUIRED` indicates a missing prerequisite (unconfirmed config, missing `real_audio` / `timed_subtitles` in `audio_first`, or pending `storyboardReviewRequired`). Run `state --work-id <id> --output json` (or read `details.missingPrerequisites` / `details.redirectStageId`), complete the prerequisite, refresh `revision`, and retry.
+- **`audioPreferences` fields and normalization:** `{ "voiceMode": "dialogue" | "narration_only" | "none", "voiceEnabled": boolean, "captionsEnabled": boolean, "bgmEnabled": boolean }`. Server canonicalization: under `audio_first`, `narration` normalizes `voiceMode` to `"narration_only"` (or `"none"`) and `voiceEnabled` to `false`, while `mv` normalizes to `voiceMode: "none"`, `voiceEnabled: false`, `bgmEnabled: false`; under `video_first`, `"dialogue"` forces `voiceEnabled: true`, `"none"` forces `voiceEnabled: false` and `captionsEnabled: false`, and `"narration_only"` preserves `voiceEnabled` (default `true`) and defaults `captionsEnabled` to `voiceEnabled`.
+- **Local Worker setup:** see the `makucut-local-worker` Skill (`npx skills add makucut/skills`, select `makucut-local-worker`) for Worker installation and credential configuration.
+
+**Minimal local-text bridge (`needs_local_text` → Worker `basic-text` → JSON check → `--local-result-file`):**
+
+```bash
+step=$(node "${SKILL_DIR}/scripts/makucut.mjs" generate-outline --work-id "$W" --revision "$REV" --execution-mode local-worker --json '{"instruction":"1-minute rainy reunion"}' --output json)
+jq -e '.data.status == "needs_local_text"' <<<"$step" >/dev/null
+jq -n --argjson s "$step" '{
+  promptTier: "basic",
+  outputSchemaVersion: 1,
+  basicPrompt: $s.data.basicPrompt,
+  workId: $s.workId,
+  revision: $s.revision,
+  subject: "generate-outline"
+}' > outline-req.json
+node "$LOCAL_WORKER_CLI" basic-text outline-req.json > outline-res.json
+jq -e 'type == "object" and (.outline | type == "object" and (.hook | type == "string" and length > 0))' outline-res.json >/dev/null
+node "${SKILL_DIR}/scripts/makucut.mjs" generate-outline --work-id "$W" --revision "$(jq -r .revision <<<"$step")" --local-result-file outline-res.json --output json
+```
+
+**Targeted local queue run (avoid hanging when no daemon Worker is running):**
+
+```bash
+queued=$(node "${SKILL_DIR}/scripts/makucut.mjs" render-shot-frames --work-id "$W" --unit-id "$U" --revision "$REV" --execution-mode local-worker --no-wait --json '{"scope":"missing"}' --output json)
+JOB_ID=$(jq -er '.job.id' <<<"$queued")
+node "$LOCAL_WORKER_CLI" run --once --work-id "$W" --job-id "$JOB_ID"
+node "${SKILL_DIR}/scripts/makucut.mjs" wait-job --job-id "$JOB_ID" --output json
+node "${SKILL_DIR}/scripts/makucut.mjs" get-work --work-id "$W" --output json
+```
 
 Run `state --work-id <id> --output json` for the current revision, playback
 readiness, blockers, warnings, and next action. Run
