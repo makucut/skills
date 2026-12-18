@@ -394,6 +394,7 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
         if (outcome.status === 'succeeded') revision = (await getWork(workId)).revision;
         return wrapped(mode, { jobs: [outcome], revision, replayed: queued.replayed }, outcome.platformCreditsEstimated);
       }
+      const failed = [];
       for (const unit of units) {
         const shots = unit.shots.filter((shot) => !selected || selected.has(shot.id));
         if (!shots.length) continue;
@@ -401,8 +402,31 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
           for (const shot of shots) {
             const media = shot.referenceFrame?.[role === 'start' ? 'startFrame' : 'endFrame'];
             if (media && payload.scope !== 'all' && !(payload.scope === 'stale_and_missing' && shot.stale)) continue;
-            const outcome = await localJob(input, role === 'start' ? 'shot_first_frame' : 'shot_last_frame', { unitId: unit.id, shotId: shot.id });
+            const jobType = role === 'start' ? 'shot_first_frame' : 'shot_last_frame';
+            let outcome;
+            try {
+              outcome = await localJob(input, jobType, { unitId: unit.id, shotId: shot.id });
+            } catch (error) {
+              if (jobs.length === 0) throw error;
+              failed.push({
+                unitId: unit.id, shotId: shot.id, frameRole: role, type: jobType,
+                status: 'failed', code: error?.code ?? null,
+                message: error instanceof Error ? error.message : String(error),
+              });
+              return wrapped(mode, { jobs, failed, revision });
+            }
             jobs.push(outcome);
+            if (input.poll === false) {
+              if (outcome.status === 'failed' || outcome.status === 'cancelled' || outcome.status === 'pending_reconcile') {
+                failed.push({
+                  unitId: unit.id, shotId: shot.id, frameRole: role, type: jobType,
+                  jobId: outcome.job?.id ?? null, status: outcome.status,
+                  error: outcome.job?.error ?? null,
+                });
+                return wrapped(mode, { jobs, failed, revision });
+              }
+              continue;
+            }
             if (outcome.status !== 'succeeded') return wrapped(mode, { jobs });
           }
         }

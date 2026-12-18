@@ -32,7 +32,7 @@ const guides = {
     example: `--work-id "$W" --revision "$REV" --execution-mode platform --json '{"kind":"song","musicStylePrompt":"Indie rock","confirmPlatform":true}'`,
     effect: '只提交一次获准的任务。needs_platform_confirmation 表示没有提交，不自动重试或回退 BGM。',
     recover: '先 quote，展示本次 finalCredits 并取得明确同意后才设置确认字段。超时先查原作业，不重复提交。',
-    next: 'wait-job 后回读主轨，再按毫秒对齐歌词并保存 treatment.sections。',
+    next: 'wait-job 后回读主轨，再按毫秒对齐歌词并保存 mvOutline（或走 export-table/preflight-table/apply-table，勿传 treatment.sections）。',
     cost: '以本次有效 music 报价 finalCredits 为准。BGM 与新歌都须事先确认，不按固定积分猜测。',
   },
   'generate-audio': {
@@ -267,6 +267,8 @@ const actions = {
   manifest: '读取站点契约与限制', whoami: '核对当前账号和积分', presets: '读取创作选项',
   'export-table': '导出指定范围的整表', 'estimate-shots': '查看指定单元的镜头估算',
   'list-works': '列出当前账号的作品', 'get-work': '读取指定作品与最新修订',
+  whoami: '校验委托令牌与当前账号；注意即使 CLI 外层返回 ok:true，仍须同时核对 data.authenticated 与 data.status。',
+  'connection-status': '只读检查本机连接与身份；即使外层返回 ok:true，也须以 data.status==="connected" 为准。',
   'preview-manifest': '读取预演清单', quote: '查询本次操作报价，不执行生成',
   'asr-quota': '查询转写额度', 'payments-catalog': '查看可选商品',
   'get-job': '查询原任务结果', 'wait-job': '轮询原任务，超时不代表失败',
@@ -274,10 +276,10 @@ const actions = {
 };
 const edits = {
   'apply-table': '应用已确认的整表差异，先运行 preflight-table',
-  'patch-work': '修改作品字段', 'delete-work': '删除作品，先确认目标并备份',
+  'patch-work': '修改作品字段（mvOutline、confirmTiming、clearStaleStages:["storyboard"] 等；勿传 treatment.sections）', 'delete-work': '删除作品，先确认目标并备份',
   'create-unit': '新增制作单元', 'patch-unit': '编辑制作单元', 'upsert-unit': '按 ID 更新或新增制作单元',
-  'delete-unit': '删除制作单元', 'reorder-units': '调整制作单元顺序', 'set-recipe': '设置单元配方',
-  'create-shot': '新增镜头', 'patch-shot': '编辑镜头', 'upsert-shot': '按 ID 更新或新增镜头',
+  'delete-unit': '删除制作单元', 'reorder-units': '调整制作单元顺序', 'set-recipe': '设置单元配方（旧路径，建议改用 patch-unit 或 apply-table）',
+  'create-shot': '新增镜头（单镜默认 <= 10000ms / 10s）', 'patch-shot': '编辑镜头（单镜 <= 10s）', 'upsert-shot': '按 ID 更新或新增镜头（单镜 <= 10s）',
   'delete-shot': '删除镜头', 'reorder-shots': '调整镜头顺序', 'upload-shot': '上传镜头媒体',
   'create-asset': '创建素材卡', 'upload-asset': '上传素材文件',
   'upload-audio': '直接写入人声主轨或配乐。保存候选请用 upload-recording',

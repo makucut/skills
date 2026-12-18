@@ -90,8 +90,11 @@ Draft transfer (0 credits):
 
 MV (mv_song_v1):
     Upload the song with upload-audio --kind voice. Save lyrics in audioMaster.subtitles.scriptText
-    and timed cues in milliseconds, then patch-work with treatment.kind=mv and treatment.sections.
-    Check state before upsert-unit. Outline text alone cannot unlock units.
+    and timed cues in milliseconds, then patch-work with mvOutline (kind="mv", conceptSummary,
+    visualMotifs) or use export-table / preflight-table / apply-table (--scope outline|units|shots).
+    Keep each shot <= 10000ms (10s) unless an adopted MV master allows longer still/static preview.
+    Check state before upsert-unit. If storyboardReviewRequired is true, review shots and clear via
+    patch-work with clearStaleStages:["storyboard"]. Outline text alone cannot unlock units.
     For framePrompts set motionType=static or motionType=action with action and an endFrame prompt.
     Upload first and last images separately with --slot referenceFrame and --slot endFrame.
     generate-music defaults to BGM. Only after quote and approval, use --execution-mode platform
