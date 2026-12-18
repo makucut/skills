@@ -144,10 +144,11 @@ You can upload a clip recorded or produced outside Makucut, including one create
 
 ### Align a finished vocal track with external SRT
 
-Use only for an adopted mv-v5.1 song with unconfirmed timing. Use one UTF-8 SRT cue per nonblank finalized line, including punctuation and repeated choruses in order. Blank lines and standalone `---` delimit sections. Never reset the clock at a section, stretch the track or fill instrumental gaps. No ASR, generation or billing is needed.
+Use `compare-srt` on any mv-v5.1 song with finalized lyrics (including confirmed, needs-review, or legacy timing) to inspect per-line old/new timestamps, millisecond deltas, change counts, repeated-chorus occurrence order, typos, timing conflicts, and track-change risks with zero writes. Use `preflight-srt` and `save-srt` only for an adopted mv-v5.1 song with unconfirmed timing. Use one UTF-8 SRT cue per nonblank finalized line, including punctuation and repeated choruses in order. Blank lines and standalone `---` delimit sections. Never reset the clock at a section, stretch the track or fill instrumental gaps. No ASR, generation or billing is needed.
 
 ```sh
 cli="${SKILL_DIR}/scripts/makucut.mjs"
+node "$cli" compare-srt --work-id "$W" --file ./lyrics.srt --output json
 node "$cli" preflight-srt --work-id "$W" --file ./lyrics.srt
 # Stop here on cancellation. Review all times. Use revision and digest from that preview only.
 node "$cli" save-srt --work-id "$W" --file ./lyrics.srt --revision "$REV" --digest "$DIGEST" --save-draft

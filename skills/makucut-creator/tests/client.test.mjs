@@ -1412,3 +1412,104 @@ test('platform frames require a live, scoped confirmation and never retry confli
     }
   });
 });
+
+test('local-worker generate-subtitles distinguishes video vs preserveScriptText rejections without posting', async () => {
+  const posts = [];
+  const client = createMakucutClient({
+    baseUrl: 'http://127.0.0.1:1',
+    token: 'mc_dlg_subtitles_reject_test',
+    fetchImpl: async (url, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') posts.push(String(url));
+      if (String(url).includes('/membership') || String(url).endsWith('/api/v1/me')) {
+        return Response.json({
+          authenticated: true,
+          user: { id: 'usr_1' },
+          membership: { isMember: true, status: 'active', plan: 'creator', entitlements: { workerConcurrency: 1 } },
+          localWorkerAccess: { eligible: true },
+          features: { localWorkerEnabled: true },
+        });
+      }
+      if (String(url).endsWith('/api/v1/agent/manifest')) {
+        return Response.json({ version: '1', limits: { audioMaxBytes: 20 * 1024 * 1024 } });
+      }
+      return Response.json({ work: { id: 'wrk_1', revision: 1, audioMaster: { voice: {}, subtitles: { scriptText: '', cues: [] } } } });
+    },
+  });
+  await assert.rejects(
+    client.workflows['generate-subtitles']({ workId: 'wrk_1', executionMode: 'local-worker', payload: { source: 'video' } }),
+    /Video subtitle transcription requires explicit platform execution/,
+  );
+  await assert.rejects(
+    client.workflows['generate-subtitles']({ workId: 'wrk_1', executionMode: 'local-worker', payload: { source: 'voice', preserveScriptText: true } }),
+    /cannot preserve finalized scriptText[\s\S]*export-srt \+ preflight-srt/,
+  );
+  assert.equal(posts.length, 0);
+});
+
+test('local-worker generate-subtitles checks manifest ASR byte/duration limits before dispatch and keeps old-site compat', async () => {
+  const MAX_BYTES = 7864224;
+  const MAX_MS = 300000;
+  async function runCase({ limits, byteSize, durationMs }) {
+    const posts = [];
+    const client = createMakucutClient({
+      baseUrl: 'http://127.0.0.1:1',
+      token: 'mc_dlg_asr_limit_test_0001',
+      fetchImpl: async (url, init) => {
+        const method = init?.method ?? 'GET';
+        if (method !== 'GET') {
+          posts.push([method, String(url)]);
+          return Response.json({ job: { id: 'wjb_1', status: 'queued' } }, { status: 201 });
+        }
+        if (String(url).includes('/membership')) {
+          return Response.json({
+            membership: { isMember: true, status: 'active', plan: 'creator', entitlements: { workerConcurrency: 1 } },
+            localWorkerAccess: { eligible: true },
+            features: { localWorkerEnabled: true },
+          });
+        }
+        if (String(url).endsWith('/api/v1/agent/manifest')) {
+          return Response.json({ version: '1', limits });
+        }
+        return Response.json({
+          work: {
+            id: 'wrk_asr_1',
+            revision: 3,
+            audioMaster: { voice: { file: { fileId: 'med_1', byteSize }, durationMs }, subtitles: { scriptText: '', cues: [] } },
+          },
+        });
+      },
+    });
+    const promise = client.workflows['generate-subtitles']({
+      workId: 'wrk_asr_1', executionMode: 'local-worker', poll: false, payload: { source: 'voice' },
+    });
+    return { promise, posts };
+  }
+
+  const fullLimits = { audioMaxBytes: 20971520, localWorkerAsrMaxInputBytes: MAX_BYTES, localWorkerAsrMaxDurationMs: MAX_MS };
+
+  // Exact boundary allowed
+  const ok = await runCase({ limits: fullLimits, byteSize: MAX_BYTES, durationMs: MAX_MS });
+  const res = await ok.promise;
+  assert.equal(res.status, 'queued');
+  assert.equal(ok.posts.length, 1);
+
+  // 1 byte over limit -> zero dispatch, reports actual/allowed/upload limit and SRT alternative
+  const overBytes = await runCase({ limits: fullLimits, byteSize: MAX_BYTES + 1, durationMs: 120000 });
+  await assert.rejects(overBytes.promise, /7864225 B exceeds limit 7864224 B[\s\S]*20971520 B[\s\S]*external SRT/);
+  assert.equal(overBytes.posts.length, 0);
+
+  // 1 ms over duration -> zero dispatch
+  const overMs = await runCase({ limits: fullLimits, byteSize: 1000, durationMs: MAX_MS + 1 });
+  await assert.rejects(overMs.promise, /300001 ms exceeds limit 300000 ms/);
+  assert.equal(overMs.posts.length, 0);
+
+  // Both over -> reports both separately
+  const overBoth = await runCase({ limits: fullLimits, byteSize: 8643440, durationMs: 360000 });
+  await assert.rejects(overBoth.promise, /8643440 B exceeds limit 7864224 B; duration 360000 ms exceeds limit 300000 ms/);
+  assert.equal(overBoth.posts.length, 0);
+
+  // Old site without localWorkerAsrMax* -> proceeds without false client-side block
+  const oldSite = await runCase({ limits: { audioMaxBytes: 20971520 }, byteSize: 8643440, durationMs: 360000 });
+  assert.equal((await oldSite.promise).status, 'queued');
+  assert.equal(oldSite.posts.length, 1);
+});

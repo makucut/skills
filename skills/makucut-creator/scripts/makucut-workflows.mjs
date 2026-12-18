@@ -75,11 +75,11 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
     }
     if (mode === 'platform') return { mode };
     if (input.billingMode === 'platform') throw new Error('Choose executionMode=platform explicitly.');
-    const [account] = await Promise.all([client.getMembership(), client.getManifest()]);
+    const [account, manifest] = await Promise.all([client.getMembership(), client.getManifest()]);
     const eligible = account?.membership?.isMember === true && account.membership.status === 'active'
       && Number(account.membership.entitlements?.workerConcurrency) > 0;
     if (eligible && ['creator', 'studio'].includes(account.membership.plan) && account.localWorkerAccess?.eligible === true &&
-        account.features?.localWorkerEnabled === true) return { ...account, mode: 'local-worker' };
+        account.features?.localWorkerEnabled === true) return { ...account, manifest, mode: 'local-worker' };
     if (mode === 'auto' && Object.hasOwn(LOCAL_TEXT_TASKS, command) &&
         !(command === 'generate-subtitles' && ['voice', 'video'].includes(input.payload.source))) {
       return { ...account, mode: 'local-worker', manualOnly: true };
@@ -184,13 +184,40 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
       return wrapped(mode, { assets, jobs });
     },
 
-    async 'generate-subtitles'(input, { mode }) {
+    async 'generate-subtitles'(input, { mode, manifest }) {
       const { workId, payload, localResult } = input;
       const source = payload.source ?? 'outline';
       if (mode === 'local-worker') {
-        if (source === 'voice' && !payload.preserveScriptText) return wrapped(mode, await localJob(input, 'subtitles', {}));
-        if (source === 'video' || source === 'voice') {
-          throw new Error('This subtitle mode requires explicit platform execution or a local script.');
+        if (source === 'voice' && !payload.preserveScriptText) {
+          const maxBytes = manifest?.limits?.localWorkerAsrMaxInputBytes;
+          const maxDurationMs = manifest?.limits?.localWorkerAsrMaxDurationMs;
+          const hasByteLimit = Number.isSafeInteger(maxBytes) && maxBytes > 0;
+          const hasDurationLimit = Number.isSafeInteger(maxDurationMs) && maxDurationMs > 0;
+          if (hasByteLimit || hasDurationLimit) {
+            const work = await getWork(workId);
+            const voice = work.audioMaster?.voice;
+            const actualBytes = voice?.file?.byteSize;
+            const actualDurationMs = voice?.durationMs;
+            const reasons = [];
+            if (hasByteLimit && Number.isSafeInteger(actualBytes) && actualBytes > maxBytes) {
+              reasons.push(`size ${actualBytes} B exceeds limit ${maxBytes} B`);
+            }
+            if (hasDurationLimit && Number.isSafeInteger(actualDurationMs) && actualDurationMs > maxDurationMs) {
+              reasons.push(`duration ${actualDurationMs} ms exceeds limit ${maxDurationMs} ms`);
+            }
+            if (reasons.length > 0) {
+              const uploadMax = manifest?.limits?.audioMaxBytes;
+              const uploadNote = Number.isSafeInteger(uploadMax) ? ` (separate from track upload limit ${uploadMax} B)` : '';
+              throw new Error(`Local Worker ASR input rejected before dispatch: ${reasons.join('; ')}${uploadNote}. Do not replace or compress the master track; use external SRT instead (compare-srt if available, or preflight-srt / save-srt --save-draft).`);
+            }
+          }
+          return wrapped(mode, await localJob(input, 'subtitles', {}));
+        }
+        if (source === 'video') {
+          throw new Error('Video subtitle transcription requires explicit platform execution (--execution-mode platform with confirmPlatform:true).');
+        }
+        if (source === 'voice') {
+          throw new Error('Local Worker subtitles cannot preserve finalized scriptText yet and would overwrite script/cues. Use external SRT (compare-srt if available, or export-srt + preflight-srt / save-srt on unconfirmed drafts), or use --execution-mode platform with confirmPlatform:true to keep scriptText only.');
         }
         const work = await getWork(workId);
         const scriptText = localResult?.scriptText ?? payload.scriptText
