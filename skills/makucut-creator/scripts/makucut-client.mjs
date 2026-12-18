@@ -650,6 +650,13 @@ export function createMakucutClient(options = {}) {
         body: withRevision(payload, resolvedRevision),
       });
     },
+    downloadVideoPack: async (workId, jobId) => {
+      const response = await request(
+        `/api/v1/works/${enc(workId)}/export/video-pack/${enc(jobId)}/download`,
+        { rawResponse: true },
+      );
+      return Buffer.from(await response.arrayBuffer());
+    },
     submitCandidate: (workId, revision, payload = {}) =>
       request(`/api/v1/works/${enc(workId)}/candidates`, {
         method: 'POST',
