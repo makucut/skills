@@ -208,10 +208,17 @@ test('CLI export-review-mp4 --help and --pack --dry-run --force-overlay run offl
     assert.equal(dry.overlayMode, 'png_overlay');
     assert.equal(dry.plan.shotCount, 1);
     assert.equal(dry.plan.cueCount, 1);
-    assert.equal(dry.nonAsciiDropped, false);
+    const detectedRenderer = detectUnicodeTextRenderer();
+    if (detectedRenderer) {
+      assert.equal(dry.nonAsciiDropped, false);
+      assert.equal(dry.unicodeRenderer, detectedRenderer.kind);
+    } else {
+      // Hosts without a Unicode/CJK renderer fall back to 5x7 ASCII and must report the drop.
+      assert.equal(dry.nonAsciiDropped, true);
+      assert.ok(dry.warnings.length >= 1);
+    }
     if (process.platform === 'darwin') {
-      assert.equal(detectUnicodeTextRenderer()?.kind, 'swift');
-      assert.equal(dry.unicodeRenderer, 'swift');
+      assert.equal(detectedRenderer?.kind, 'swift');
     }
 
     const noRendererDry = await renderReviewMp4FromPack({
