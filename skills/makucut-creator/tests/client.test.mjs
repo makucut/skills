@@ -699,7 +699,7 @@ test('CLI supports --help, update-sharing shortcut flags, and --quiet / --select
   const cliPath = join(SKILL_ROOT, 'scripts', 'makucut.mjs');
   const { stdout } = await execFileAsync(process.execPath, [cliPath, '--help']);
   assert.match(stdout, /export-video-pack/);
-  for (const term of ['--kind voice', 'treatment.sections', 'motionType', '--slot endFrame', 'musicStylePrompt']) {
+  for (const term of ['--kind voice', 'mvOutline', 'motionType', '--slot endFrame', 'musicStylePrompt']) {
     assert.ok(stdout.includes(term), term);
   }
   assert.match(stdout, /--visibility/);
@@ -1512,4 +1512,79 @@ test('local-worker generate-subtitles checks manifest ASR byte/duration limits b
   const oldSite = await runCase({ limits: { audioMaxBytes: 20971520 }, byteSize: 8643440, durationMs: 360000 });
   assert.equal((await oldSite.promise).status, 'queued');
   assert.equal(oldSite.posts.length, 1);
+});
+
+test('render-shot-frames local-worker with --no-wait enqueues all selected shots and stops with details on real failure', async () => {
+  const multiWork = {
+    id: 'wrk_multi',
+    revision: 5,
+    units: [{
+      id: 'uni_multi',
+      shots: [
+        { id: 'sht_1', referenceFrame: { startFrame: null, endFrame: null } },
+        { id: 'sht_2', referenceFrame: { startFrame: null, endFrame: null } },
+        { id: 'sht_3', referenceFrame: { startFrame: null, endFrame: null } },
+      ],
+    }],
+  };
+  const posted = [];
+  await withWorkflowServer((req, payload) => {
+    if (req.url === '/api/v1/membership/me') return { body: {
+      localWorkerAccess: { eligible: true },
+      membership: { plan: 'creator', isMember: true, status: 'active', entitlements: { workerConcurrency: 1 } },
+      features: { localWorkerEnabled: true },
+    } };
+    if (req.url === '/api/v1/agent/manifest') return { body: { contractVersion: 1 } };
+    if (req.url === '/api/v1/works/wrk_multi' && req.method === 'GET') return { body: { work: multiWork } };
+    if (req.url === '/api/v1/works/wrk_multi/local-worker-jobs' && req.method === 'POST') {
+      posted.push(payload);
+      return { status: 201, body: { job: { id: `wjb_${posted.length}`, status: 'queued' } } };
+    }
+    throw new Error(`unexpected request: ${req.method} ${req.url}`);
+  }, async (client) => {
+    const res = await client.workflows['render-shot-frames']({
+      workId: 'wrk_multi',
+      unitId: 'uni_multi',
+      executionMode: 'local-worker',
+      poll: false,
+      payload: { shotIds: ['sht_1', 'sht_2', 'sht_3'], frameRole: 'start' },
+    });
+    assert.equal(res.jobs.length, 3);
+    assert.deepEqual(res.jobs.map((j) => j.status), ['queued', 'queued', 'queued']);
+    assert.deepEqual(posted.map((p) => p.payload.shotId), ['sht_1', 'sht_2', 'sht_3']);
+    assert.equal(res.failed, undefined);
+  });
+
+  // Stops on real failure on the 2nd shot and returns both queued jobs and failure details
+  const failPosts = [];
+  await withWorkflowServer((req, payload) => {
+    if (req.url === '/api/v1/membership/me') return { body: {
+      localWorkerAccess: { eligible: true },
+      membership: { plan: 'creator', isMember: true, status: 'active', entitlements: { workerConcurrency: 1 } },
+      features: { localWorkerEnabled: true },
+    } };
+    if (req.url === '/api/v1/agent/manifest') return { body: { contractVersion: 1 } };
+    if (req.url === '/api/v1/works/wrk_multi' && req.method === 'GET') return { body: { work: multiWork } };
+    if (req.url === '/api/v1/works/wrk_multi/local-worker-jobs' && req.method === 'POST') {
+      failPosts.push(payload);
+      if (failPosts.length === 2) {
+        return { status: 201, body: { job: { id: 'wjb_fail', status: 'failed', error: { code: 'INVALID', message: 'bad shot' } } } };
+      }
+      return { status: 201, body: { job: { id: `wjb_${failPosts.length}`, status: 'queued' } } };
+    }
+    throw new Error(`unexpected request: ${req.method} ${req.url}`);
+  }, async (client) => {
+    const res = await client.workflows['render-shot-frames']({
+      workId: 'wrk_multi',
+      unitId: 'uni_multi',
+      executionMode: 'local-worker',
+      poll: false,
+      payload: { shotIds: ['sht_1', 'sht_2', 'sht_3'], frameRole: 'start' },
+    });
+    assert.equal(failPosts.length, 2);
+    assert.equal(res.jobs.length, 2);
+    assert.equal(res.failed.length, 1);
+    assert.equal(res.failed[0].shotId, 'sht_2');
+    assert.equal(res.failed[0].status, 'failed');
+  });
 });

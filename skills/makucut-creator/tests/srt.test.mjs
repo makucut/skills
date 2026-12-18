@@ -265,3 +265,56 @@ test('unverified preflight-srt includes additive diff summary and CLI compare-sr
   assert.equal(envelope.data.summary.changedCount, 1);
   assert.deepEqual(methods, [`GET /api/v1/works/${work.id}`]);
 });
+
+test('SRT commands accept upload-audio --kind voice (mv.master=null) while preserving confirmed timing protection', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'srt-voice-upload-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { work, cues } = build33LineSample({
+    work: { timingStatus: 'unverified', confirmedTimingHash: null },
+  });
+  // Simulate upload-audio --kind voice where mv.master is null and voice.file is present
+  work.mv.master = null;
+  const file = join(dir, 'draft.srt');
+  const nextCues = cues.map((c, i) => (i === 0 ? { ...c, endMs: c.endMs - 100 } : { ...c }));
+  await writeFile(file, toSrt(nextCues));
+
+  let current = structuredClone(work);
+  const client = {
+    getWork: async () => ({ work: current }),
+    patchWork: async (_id, _rev, patch) => {
+      current = {
+        ...current,
+        revision: current.revision + 1,
+        audioMaster: {
+          ...current.audioMaster,
+          subtitles: { ...current.audioMaster.subtitles, cues: patch.audioMaster.subtitles.cues },
+        },
+      };
+      return { revision: current.revision };
+    },
+  };
+
+  const preflight = await runSrt(client, 'preflight-srt', work.id, { file });
+  assert.equal(preflight.master, null);
+  assert.equal(preflight.count, 33);
+
+  const saved = await runSrt(client, 'save-srt', work.id, {
+    file, saveDraft: true, revision: work.revision, digest: preflight.digest,
+  });
+  assert.equal(saved.revision, work.revision + 1);
+
+  const exportedOut = join(dir, 'exported.srt');
+  const exported = await runSrt(client, 'export-srt', work.id, { out: exportedOut });
+  assert.equal(exported.count, 33);
+
+  // Confirmed timing protection remains enforced even when mv.master is null
+  current.timingStatus = 'confirmed';
+  current.confirmedTimingHash = 'hash_confirmed_123';
+  await assert.rejects(runSrt(client, 'preflight-srt', work.id, { file }), /compare-srt/);
+
+  // Instrumental mv.master remains rejected
+  current.timingStatus = 'unverified';
+  current.confirmedTimingHash = null;
+  current.mv.master = { fileId: current.audioMaster.voice.file.fileId, durationMs: current.audioMaster.voice.durationMs, type: 'instrumental', trackVersion: 1 };
+  await assert.rejects(runSrt(client, 'preflight-srt', work.id, { file }), /upload-audio --kind voice/);
+});

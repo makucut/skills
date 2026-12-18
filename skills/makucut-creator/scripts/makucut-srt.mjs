@@ -235,22 +235,27 @@ export async function runSrt(client,command,workId,options) {
   const baseValid = work?.id===workId && work.subType==='mv' && !work.demo?.enabled && work.mv?.version==='mv-v5.1' &&
     work.pipelineBinding?.pipelineId==='mv_song_v1' && Number.isSafeInteger(work.revision) &&
     Boolean(subtitles?.scriptText?.trim()) && Array.isArray(subtitles.cues);
-  const masterValid = Boolean(master?.type==='song' && master.fileId && voice?.file?.fileId===master.fileId &&
-    master.durationMs===voice.durationMs && validDuration(master.durationMs) &&
-    Number.isSafeInteger(master.trackVersion));
-  check(baseValid && (compare || masterValid),'请核对 V5 音乐 MV、已采用的人声主轨与定稿。');
+  const hasVoiceTrack = Boolean(voice?.file?.fileId && validDuration(voice?.durationMs));
+  const masterAdopted = Boolean(master?.fileId || master?.type || Number.isSafeInteger(master?.trackVersion));
+  const masterValid = masterAdopted
+    ? Boolean(master?.type==='song' && master.fileId && voice?.file?.fileId===master.fileId &&
+        master.durationMs===voice.durationMs && validDuration(master.durationMs) &&
+        Number.isSafeInteger(master.trackVersion))
+    : hasVoiceTrack;
+  check(baseValid && (compare || masterValid),'请核对 V5 音乐 MV、已采用的人声主轨（或 upload-audio --kind voice 上传的歌曲）与定稿。');
+  const trackDurationMs = masterValid ? (master?.durationMs ?? voice.durationMs) : 0;
   const scriptLines = parseScriptLines(subtitles.scriptText);
   const lines = scriptLines.map(entry => entry.text);
   const info = {workId,revision:work.revision,master,timingStatus:work.timingStatus};
   if (command==='export-srt') {
-    validate(subtitles.cues,lines,master.durationMs);
+    validate(subtitles.cues,lines,trackDurationMs);
     const content = subtitles.cues.map((c,i)=>`${i+1}\n${time(c.startMs)} --> ${time(c.endMs)}\n${c.text}\n`).join('\n');
     await writeFile(options.out,content,{flag:'wx',mode:0o600});
     return {...info,count:subtitles.cues.length,out:options.out};
   }
   const rows = parse(new TextDecoder('utf-8',{fatal:true}).decode(await readFile(options.file)));
   if (compare) {
-    const durationMs = masterValid ? master.durationMs
+    const durationMs = masterValid ? trackDurationMs
       : validDuration(voice?.durationMs) ? voice.durationMs
       : validDuration(master?.durationMs) ? master.durationMs : 0;
     const diff = buildSrtDiff({ work, master, voice, masterValid, scriptLines, existingCues: subtitles.cues, rows, durationMs });
@@ -266,12 +271,12 @@ export async function runSrt(client,command,workId,options) {
   // Older first-manual writes can auto-confirm when the hash is absent.
   check(work.confirmedTimingHash===null && ['empty','unverified'].includes(work.timingStatus),
     '仅允许未确认草稿。已确认、待复核或旧版校时状态不明时停止；如需只读比对请改用 compare-srt。');
-  validate(rows,lines,master.durationMs);
-  if (subtitles.cues.length) validate(subtitles.cues,lines,master.durationMs);
+  validate(rows,lines,trackDurationMs);
+  if (subtitles.cues.length) validate(subtitles.cues,lines,trackDurationMs);
   const digest = createHash('sha256').update(JSON.stringify([info,voice.file.sha256,subtitles,rows])).digest('hex');
   const preview = {...info,digest,count:rows.length,startMs:rows[0].startMs,endMs:rows.at(-1).endMs};
   if (!save) {
-    const diff = buildSrtDiff({ work, master, voice, masterValid: true, scriptLines, existingCues: subtitles.cues, rows, durationMs: master.durationMs });
+    const diff = buildSrtDiff({ work, master, voice, masterValid: true, scriptLines, existingCues: subtitles.cues, rows, durationMs: trackDurationMs });
     return {...preview,times:rows.map(({startMs,endMs},i)=>({line:i+1,startMs,endMs})),...diff};
   }
   check(options.revision===work.revision && options.digest===digest,'作品、主轨或字幕已变化，请重新预检。');
@@ -281,7 +286,7 @@ export async function runSrt(client,command,workId,options) {
   await client.patchWork(workId,work.revision,{audioMaster:{subtitles:{cues}}});
   const after = await read();
   check(after?.id===workId && after.revision===work.revision+1 && after.timingStatus==='unverified' &&
-    after.confirmedTimingHash===null && isDeepStrictEqual(after.mv?.master,master) &&
+    after.confirmedTimingHash===null && isDeepStrictEqual(after.mv?.master ?? null,master ?? null) &&
     isDeepStrictEqual(after.audioMaster.voice,voice) && isDeepStrictEqual(after.audioMaster.subtitles,{...subtitles,cues}),
     '保存后回读不一致，请先用 get-work 核对，不要重复提交。');
   return {...preview,revision:after.revision,timingStatus:after.timingStatus};

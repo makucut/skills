@@ -17,7 +17,7 @@ This is a compact field reference for external agents that read and write Makucu
 | `revision` | positive integer | Optimistic-lock version; increments on every write |
 | `title` | `string` (1–120 chars) | **Required on create**: work title |
 | `mode` | `"watch"` | Watch-mode works are the only active mode (`"interactive"` is not live and returns `501`) |
-| `subType` | `"mv" \| "narration" \| "hook" \| null` | Watch sub-type; `"narration"` is a safe default |
+| `subType` | `"mv" \| "narration" \| "hook" \| "commercial" \| "momo" \| "other" \| null` | Watch sub-type; `"narration"` is a safe default |
 | `workflowOrder` | `"audio_first" \| "video_first"` | Production order: audio-first (default) or video-first |
 | `genre` | `string` | **Required on create (no server default)**: genre ID; use `"other"` for unknown or custom values |
 | `directorStyle` | `string` | **Required on create (no server default)**: style ID; use `"other"` for unknown or custom values |
@@ -37,7 +37,7 @@ This is a compact field reference for external agents that read and write Makucu
 
 Use the following Bash example with Node 22+, jq, a configured Creator CLI, a 15-second song and four PNGs. Confirm settings before creating. For an existing work read its revision and skip completed steps. Stop on conflict. Never replay a submission with unknown status.
 
-The main song uses the voice slot. Store lyrics separately from style. Write all timed cues in milliseconds. Send a top-level MV treatment with ordered, non-overlapping sections. The server derives `outline.fountain`. Outline text alone leaves `outline.present` blocked and unit creation returns 409.
+The main song uses the voice slot. Store lyrics separately from style. Write all timed cues in milliseconds. Send `mvOutline` (`kind: "mv"`, `conceptSummary`, `visualMotifs`) via `patch-work`, or use the table workflow (`export-table --scope outline|units|shots` → `preflight-table` → `apply-table`). Do not send `treatment.sections` on `patch-work` (returns `400`). The server derives `outline.fountain`. Outline text alone leaves `outline.present` blocked and unit creation returns `409`. Keep each shot `endMs - startMs <= 10000` ms (`10s`); if `storyboardReviewRequired` becomes `true`, review shots and clear it via `patch-work --json '{"clearStaleStages":["storyboard"]}'`.
 
 ```bash
 set -euo pipefail
@@ -53,8 +53,8 @@ write_mv() {
 write_mv patch-work --json '{"audioMaster":{"subtitles":{"scriptText":"Night\nWind\nLight\nSun\nDay"}}}'
 write_mv upload-audio --kind voice --file song.wav
 write_mv patch-work --json "$(jq -nc '{audioMaster:{subtitles:{cues:["Night","Wind","Light","Sun","Day"]|to_entries|map({id:("cue_mv_line_"+(.key|tostring)),text:.value,startMs:(.key*3000),endMs:((.key+1)*3000)})}}}')"
-write_mv patch-work --json '{"treatment":{"kind":"mv","conceptSummary":"Dawn","visualMotifs":["Pier"],"sections":[{"id":"verse","sectionLabel":"Verse","startMs":0,"endMs":15000,"lyricExcerpt":"Night","visualTreatment":"Sunrise over the pier","pacingNote":"Slow"}]}}'
-mc get-work --work-id "$w" --select work.treatment
+write_mv patch-work --json '{"mvOutline":{"kind":"mv","conceptSummary":"Dawn","visualMotifs":["Pier"]}}'
+mc get-work --work-id "$w" --select work.mvOutline
 mc state --work-id "$w" --select nextPrimaryAction | grep -x upsert-unit
 write_mv upsert-unit --json '{"title":"Dawn","nodeType":"watch"}'
 u=$(jq -er .unit.id <<<"$out")
