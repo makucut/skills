@@ -12,7 +12,7 @@ const read = path => readFileSync(root + path, 'utf8');
 const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, encoding: 'utf8' }).trim();
 const names = (text, pattern) => new Set(Array.from(text.matchAll(pattern), m => m[1]));
 const tree = run('git', 'rev-parse', 'HEAD:' + mirror);
-assert.equal(tree, '914078b8db59bbbf071474c8edb6e3530305148f', 'Review the new Creator tree before updating the baseline');
+assert.equal(tree, '900a3c250ee9a77175c2a908f69f0f1823e3a582', 'Review the new Creator tree before updating the baseline');
 assert.equal(run('git', 'status', '--porcelain', '--', mirror), '', 'Uncommitted Creator changes');
 
 // Parse usage lines only. The explanatory sentence about two workflows is not a command.
@@ -24,7 +24,7 @@ direct.add('connect');
 direct.add('connection-status');
 const registered = new Set([...direct, ...WORKFLOW_COMMANDS, ...TRANSFER_COMMANDS]);
 assert.deepEqual([...advertised].sort(), [...registered].sort(), 'Help and CLI dispatch differ');
-assert.equal(registered.size, 69);
+assert.equal(registered.size, 70);
 console.log('Creator', tree, 'commands', registered.size);
 
 const examplePattern = /makucut\.mjs"?[^\S\r\n]+([a-z][a-z0-9-]*)/g;
