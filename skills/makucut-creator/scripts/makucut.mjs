@@ -49,6 +49,7 @@ Discovery & Account:
   get-work --work-id <id>                              GET /api/v1/works/:workId
   state --work-id <id>                                 Inspect playback blockers and next action
   preview-manifest --work-id <id>                      Read the authorized preview manifest
+  reference-prompts --work-id <id> [--stage <stage>] [--unit-id <id>] [--shot-id <id>]  GET /api/v1/works/:workId/reference-prompts
   quote --json '{...}'                                 POST /api/v1/billing/quote
   asr-quota                                            GET /api/v1/billing/asr-quota
   payments-catalog                                     GET /api/v1/payments/catalog
@@ -624,6 +625,13 @@ async function main() {
       break;
     case 'mv-presets':
       result = await client.getMvPresets(flags.locale ?? 'zh-CN');
+      break;
+    case 'reference-prompts':
+      result = await client.getReferencePrompts(requireFlag(flags, 'work-id', positionals[0]), {
+        stage: typeof flags.stage === 'string' && flags.stage.trim() ? flags.stage.trim() : 'outline',
+        ...(typeof flags['unit-id'] === 'string' && flags['unit-id'].trim() ? { unitId: flags['unit-id'].trim() } : {}),
+        ...(typeof flags['shot-id'] === 'string' && flags['shot-id'].trim() ? { shotId: flags['shot-id'].trim() } : {}),
+      });
       break;
     case 'export-table': {
       const scope = requireFlag(flags, 'scope');

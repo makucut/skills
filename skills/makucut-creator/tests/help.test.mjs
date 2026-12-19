@@ -26,7 +26,7 @@ test('overview and every listed command work without config, credentials, fetch 
   assert.match(stdout, /<command> --help/);
   const commands = new Set(Array.from(stdout.matchAll(/^  ([a-z][a-z0-9-]+)(?: |$)/gm), m => m[1]));
   commands.delete('node');
-  assert.equal(commands.size, 69);
+  assert.equal(commands.size, 70);
   for (const name of commands) {
     const page = help(name, '--help');
     assert.equal(page.status, 0, name + page.stderr);
@@ -43,7 +43,7 @@ test('the two MV paths give actionable instructions and consistent JSON help', (
     'connection-status': /GET \/api\/v1\/me/, 'upload-shot': /endFrame/,
     'generate-music': /confirmPlatform=true/, 'generate-audio': /needs_platform_confirmation/,
     'preview-recording': /SHA-256/, 'adopt-recording': /trackVersion/,
-    'compare-srt': /startDeltaMs/,
+    'compare-srt': /startDeltaMs/, 'reference-prompts': /可改.*回传/,
   })) {
     const result = help(name, '--help', '--output', 'json');
     assert.equal(result.status, 0);

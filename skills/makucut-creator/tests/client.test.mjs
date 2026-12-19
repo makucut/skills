@@ -1153,6 +1153,10 @@ test('CLI JSON provides structured output for state, manifest, failures and job 
     let status = 200;
     if (req.url.endsWith('/agent-state')) {
       body = { workId, revision: 13, readiness: 'blocked' };
+    } else if (req.url.includes('/reference-prompts?')) {
+      assert.equal(req.method, 'GET');
+      assert.match(req.url, /stage=firstFrame&unitId=uni_1&shotId=sht_1/);
+      body = { workId, revision: 13, workType: 'mv', stage: 'firstFrame', supported: true, reason: null, advancedAllowed: false, targets: [] };
     } else if (req.url.endsWith('/preview-manifest')) {
       body = { workId, revision: 13, playable: false };
     } else if (req.url.endsWith('/jobs/' + jobId)) {
@@ -1185,6 +1189,9 @@ test('CLI JSON provides structured output for state, manifest, failures and job 
     assert.equal(result.stderr, '');
     return { json: JSON.parse(result.stdout), status: result.code ?? 0 };
   };
+  const refPrompts = await run('reference-prompts', '--work-id', workId, '--stage', 'firstFrame', '--unit-id', 'uni_1', '--shot-id', 'sht_1');
+  assert.equal(refPrompts.json.ok, true);
+  assert.equal(refPrompts.json.data.stage, 'firstFrame');
   const state = await run('state', '--work-id', workId, '--select', 'readiness');
   assert.equal(state.json.ok, true);
   assert.equal(state.json.data, 'blocked');

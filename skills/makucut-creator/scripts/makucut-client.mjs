@@ -363,6 +363,12 @@ export function createMakucutClient(options = {}) {
     getManifest: () => request('/api/v1/agent/manifest', { auth: false }),
     whoami: () => request('/api/v1/me'),
     getMembership: () => request('/api/v1/membership/me'),
+    getReferencePrompts: (workId, { stage = 'outline', unitId, shotId } = {}) => {
+      const params = new URLSearchParams({ stage });
+      if (unitId) params.set('unitId', unitId);
+      if (shotId) params.set('shotId', shotId);
+      return request(`/api/v1/works/${enc(workId)}/reference-prompts?${params.toString()}`);
+    },
     createLocalWorkerJob: (workId, type, payload, idempotencyKey = true) => request(
       `/api/v1/works/${enc(workId)}/local-worker-jobs`,
       { method: 'POST', idempotencyKey, body: { type, payload } },
