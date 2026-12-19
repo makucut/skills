@@ -270,6 +270,16 @@ const guides = {
     recover: '取消就不执行。旧修订、错配或回执不明时停止，重读列表和主轨，禁止自动重提。',
     next: '核对 master.fileId、trackVersion 和 requiresTimingReview。人声换曲重新校时后再继续。',
   },
+  'reference-prompts': {
+    goal: '只读查看下一阶段的参考提示词、引用顺序与卡片来源（0 积分）',
+    before: '先取得作品 ID 与编辑/读取权限。支持本人会话或委托令牌，不触发任何生成或写库。',
+    options: '--stage 指定节点（MV：outline/units/shotList/asset/firstFrame/lastFrame/motion；商业片：outline/units/unit_detail/shot_list/frame_start/frame_end/motion），可选 --unit-id 与 --shot-id 限定范围。',
+    example: '--work-id "$W" --stage firstFrame --unit-id "$U" --shot-id "$S" --output json',
+    effect: '只读编译当前作品状态下将发送的 prompt、references 顺序、lockedFields、editableFields 与 provenance。参考提示词可改、可直接用我们的接口生成、也可自写后回传。',
+    recover: '遇到 unsupported 提示时按返回原因切换对应节点或补齐时间范围；过期会员仍可读取基础参考提示词与已手动选定的卡片。',
+    next: '可直接使用平台/Local Worker 接口生成，或按 editableFields 自写提示词后通过 patch-work / patch-unit / patch-shot / apply-table 回传。',
+    cost: '本操作消耗 0 平台积分，不写入数据库。',
+  },
 };
 
 const actions = {
