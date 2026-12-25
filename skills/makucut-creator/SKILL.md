@@ -295,6 +295,24 @@ node "$SKILL_DIR/scripts/makucut.mjs" reorder-shots --work-id "$WORK_ID" --unit-
 
 Choose the relevant command. On success it prints JSON with `ok: true` and the new `revision`. Reorder commands also return `unitOrder` or `shotOrder`. Refresh the revision between writes and read the draft again on `409 REVISION_CONFLICT`. Deleting a unit also removes its shots.
 
+### Reference prompts (0 credits, read-only)
+
+Inspect the compiled next-stage prompt, ordered reference list, locked/editable fields, and card provenance without dispatching a job or modifying the work:
+
+```sh
+node "${SKILL_DIR}/scripts/makucut.mjs" reference-prompts --work-id <wrk_...> --stage outline
+node "${SKILL_DIR}/scripts/makucut.mjs" reference-prompts --work-id <wrk_...> --stage firstFrame --unit-id <uni_...> --shot-id <sht_...>
+```
+
+- MV stages: `outline | units | shotList | asset | firstFrame | lastFrame | motion`.
+- Commercial stages: `outline | units | unit_detail | shot_list | frame_start | frame_end | motion`.
+- Active members can retrieve prompt suggestions and choose **direct**, **edit**, or **custom**. Non-members, including `grace`/`expired`, receive an explicit downgrade response and can only use **direct** or **custom**; do not offer suggestion-based editing.
+- On any mismatch, stop and tell the user the installed version and site response. Do not invent an edit fallback or reuse stale prompts.
+
+### Viewer watch comments (creator moderation)
+
+Public viewers submit timestamped feedback on active watch links. Creator-side moderation currently lives in **Studio UI** under Sharing → `外部观看反馈`; there is no Creator CLI command. If a maintainer explicitly calls `GET/PATCH /api/v1/works/:workId/watch-comments`, read the list first and pass the current comment revision as `expectedRevision`; a stale revision returns `409 REVISION_CONFLICT`.
+
 ### Export, submit, and share
 
 Run these only when the user explicitly asks.

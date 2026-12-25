@@ -12,7 +12,7 @@ const read = path => readFileSync(root + path, 'utf8');
 const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, encoding: 'utf8' }).trim();
 const names = (text, pattern) => new Set(Array.from(text.matchAll(pattern), m => m[1]));
 const tree = run('git', 'rev-parse', 'HEAD:' + mirror);
-assert.equal(tree, '900a3c250ee9a77175c2a908f69f0f1823e3a582', 'Review the new Creator tree before updating the baseline');
+assert.equal(tree, '34bdd366e037a21f726cf64d7c8f4c9241331816', 'Review the new Creator tree before updating the baseline');
 assert.equal(run('git', 'status', '--porcelain', '--', mirror), '', 'Uncommitted Creator changes');
 
 // Parse usage lines only. The explanatory sentence about two workflows is not a command.
@@ -45,7 +45,7 @@ const chinese = examples('README-cn.md');
 assert.deepEqual(english, chinese, 'Quick starts differ');
 assert.deepEqual(english, new Set(['connect', 'manifest', 'whoami']));
 check('README pair', english, 3);
-for (const [file, count] of [['SKILL.md', 43], ['references/work-format.md', 10]]) {
+for (const [file, count] of [['SKILL.md', 44], ['references/work-format.md', 10]]) {
   check(file, examples(mirror + '/' + file), count);
 }
 const guide = read('AGENTS.md').split('## Guide one decision at a time')[1]?.split('## Ownership')[0];

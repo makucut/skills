@@ -627,11 +627,28 @@ async function main() {
       result = await client.getMvPresets(flags.locale ?? 'zh-CN');
       break;
     case 'reference-prompts':
-      result = await client.getReferencePrompts(requireFlag(flags, 'work-id', positionals[0]), {
-        stage: typeof flags.stage === 'string' && flags.stage.trim() ? flags.stage.trim() : 'outline',
-        ...(typeof flags['unit-id'] === 'string' && flags['unit-id'].trim() ? { unitId: flags['unit-id'].trim() } : {}),
-        ...(typeof flags['shot-id'] === 'string' && flags['shot-id'].trim() ? { shotId: flags['shot-id'].trim() } : {}),
-      });
+      try {
+        result = await client.getReferencePrompts(requireFlag(flags, 'work-id', positionals[0]), {
+          stage: typeof flags.stage === 'string' && flags.stage.trim() ? flags.stage.trim() : 'outline',
+          ...(typeof flags['unit-id'] === 'string' && flags['unit-id'].trim() ? { unitId: flags['unit-id'].trim() } : {}),
+          ...(typeof flags['shot-id'] === 'string' && flags['shot-id'].trim() ? { shotId: flags['shot-id'].trim() } : {}),
+        });
+      } catch (err) {
+        const reason =
+          err?.context?.reason ??
+          err?.details?.reason ??
+          err?.data?.error?.context?.reason ??
+          err?.body?.error?.context?.reason;
+        if (err && (err.status === 403 || err.code === 'FORBIDDEN') && reason === 'membership_required') {
+          result = {
+            available: false,
+            reason: 'membership_required',
+            message: '当前账号无权读取平台参考提示词（仅限有效会员）；您仍可直接一键生成或自行编写提示词。',
+          };
+        } else {
+          throw err;
+        }
+      }
       break;
     case 'export-table': {
       const scope = requireFlag(flags, 'scope');

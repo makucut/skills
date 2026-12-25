@@ -54,6 +54,9 @@ write_mv patch-work --json '{"audioMaster":{"subtitles":{"scriptText":"Night\nWi
 write_mv upload-audio --kind voice --file song.wav
 write_mv patch-work --json "$(jq -nc '{audioMaster:{subtitles:{cues:["Night","Wind","Light","Sun","Day"]|to_entries|map({id:("cue_mv_line_"+(.key|tostring)),text:.value,startMs:(.key*3000),endMs:((.key+1)*3000)})}}}')"
 write_mv patch-work --json '{"mvOutline":{"kind":"mv","conceptSummary":"Dawn","visualMotifs":["Pier"]}}'
+# Optional 0-credit read-only prompt preview. Active members: direct / edit / custom.
+# Non-members (including grace/expired): direct / custom only.
+mc reference-prompts --work-id "$w" --stage units
 mc get-work --work-id "$w" --select work.mvOutline
 mc state --work-id "$w" --select nextPrimaryAction | grep -x upsert-unit
 write_mv upsert-unit --json '{"title":"Dawn","nodeType":"watch"}'
