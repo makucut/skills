@@ -276,7 +276,7 @@ const guides = {
     options: '--stage 指定节点（MV：outline/units/shotList/asset/firstFrame/lastFrame/motion；商业片：outline/units/unit_detail/shot_list/frame_start/frame_end/motion），可选 --unit-id 与 --shot-id 限定范围。',
     example: '--work-id "$W" --stage firstFrame --unit-id "$U" --shot-id "$S" --output json',
     effect: '只读编译当前作品状态下将发送的 prompt、references 顺序、lockedFields、editableFields 与 provenance。参考提示词可改、可直接用我们的接口生成、也可自写后回传。',
-    recover: '遇到 unsupported 提示时按返回原因切换对应节点或补齐时间范围；过期会员仍可读取基础参考提示词与已手动选定的卡片。',
+    recover: '遇到 unsupported 提示时按返回原因切换对应节点或补齐时间范围；非会员、宽限期与过期会员将返回 403 并明确降级提示，您仍可直接一键生成或自行编写提示词。有效会员可读取安全建议视图。',
     next: '可直接使用平台/Local Worker 接口生成，或按 editableFields 自写提示词后通过 patch-work / patch-unit / patch-shot / apply-table 回传。',
     cost: '本操作消耗 0 平台积分，不写入数据库。',
   },
@@ -301,7 +301,7 @@ const edits = {
   'create-shot': '新增镜头（单镜默认 <= 10000ms / 10s）', 'patch-shot': '编辑镜头（单镜 <= 10s）', 'upsert-shot': '按 ID 更新或新增镜头（单镜 <= 10s）',
   'delete-shot': '删除镜头', 'reorder-shots': '调整镜头顺序', 'upload-shot': '上传镜头媒体',
   'create-asset': '创建素材卡', 'upload-asset': '上传素材文件',
-  'upload-audio': '直接写入人声主轨或配乐。保存候选请用 upload-recording',
+  'upload-audio': '直接写入主轨或配乐（MV V5 已有歌曲请使用 --kind voice 槽）。保存候选请用 upload-recording',
   'submit-candidate': '提交作品候选，先核对可见范围', 'update-sharing': '更改分享设置，先确认授权',
   'import-work': '从本地包导入作品', 'transfer-work': '跨站搬运作品，先分别核对来源和目标账号',
 };

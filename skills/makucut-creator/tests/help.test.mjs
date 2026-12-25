@@ -54,6 +54,8 @@ test('the two MV paths give actionable instructions and consistent JSON help', (
     for (const section of ['前提','参数','示例','影响','费用','失败','下一步']) assert.ok(page.data.includes(section), name + section);
     assert.ok(page.data.includes('node "${SKILL_DIR}/scripts/makucut.mjs" ' + name));
   }
+  assert.match(help('reference-prompts', '--help').stdout, /降级提示/);
+  assert.match(help('upload-audio', '--help').stdout, /--kind voice/);
   assert.match(help('help', 'preview-recording').stdout, /不换轨/);
   assert.match(help('adopt-recording', '--confirm', '-h').stdout, /清空字幕/);
   const upload = help('upload-recording', '--file', './missing', '--help').stdout;
