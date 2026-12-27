@@ -33,6 +33,7 @@ Usage:
 Discovery & Account:
   manifest                                             GET /api/v1/agent/manifest
   whoami                                               GET /api/v1/me
+  membership                                           GET /api/v1/membership/me
   presets                                              GET /api/v1/presets
   compare-srt --work-id <id> --file <input.srt>
   preflight-srt --work-id <id> --file <input.srt>
@@ -78,6 +79,7 @@ Mode A — Direct Upload & Editing (0 Credits):
   preview-recording --work-id <id> --candidate-id <id> --file-id <id> --out <new-file>
   adopt-recording --work-id <id> --candidate-id <id> --file-id <id> --revision <n> --idempotency-key <key> --confirm (instrumental clears subtitles)
   upload-audio --work-id <id> --kind voice|bgm --file <path> [--revision <n>]
+  download-media --work-id <id> --file <id|name> --out <path>
   export-video-pack --work-id <id> [--revision <n>] [--json '{}']
   export-review-mp4 (--pack <video-pack.zip> | --work-id <id>) --out <review.mp4> [--watermark <text>] [--no-subtitles] [--fps <n>] [--dry-run]
   submit-candidate --work-id <id> --revision <n> [--json '{}']
@@ -583,6 +585,16 @@ async function main() {
     }
     const payload = await readJsonPayload(flags, command === 'generate-ideas', frames ? parseTableJson : JSON.parse);
     if (command === 'generate-music' && typeof flags.file === 'string') payload.filePath = flags.file;
+    if (command === 'generate-subtitles') {
+      if (typeof flags.source === 'string' && payload.source === undefined) payload.source = flags.source;
+      if (typeof flags.language === 'string' && payload.language === undefined) payload.language = flags.language;
+      if (flags['preserve-script-text'] === true && payload.preserveScriptText === undefined) {
+        payload.preserveScriptText = true;
+      }
+      if (flags['overwrite-script-text'] === true && payload.overwriteScriptText === undefined) {
+        payload.overwriteScriptText = true;
+      }
+    }
     songSubmission = command === 'generate-music' && payload.kind === 'song' && payload.filePath === undefined;
     const inlineLocalResult = typeof flags['local-result-file'] === 'string'
       ? JSON.parse(await readFile(flags['local-result-file'], 'utf8'))
@@ -610,6 +622,25 @@ async function main() {
     case 'whoami':
       result = await client.whoami();
       break;
+    case 'membership':
+      result = await client.getMembership();
+      break;
+    case 'download-media': {
+      const workId = requireFlag(flags, 'work-id');
+      const file = requireFlag(flags, 'file');
+      const outPath = requireFlag(flags, 'out');
+      const downloaded = await client.downloadMedia(workId, file);
+      await writeFile(outPath, downloaded.bytes);
+      result = {
+        ok: true,
+        workId,
+        file,
+        out: outPath,
+        byteSize: downloaded.byteSize,
+        contentType: downloaded.contentType,
+      };
+      break;
+    }
     case 'compare-srt':
     case 'preflight-srt':
     case 'save-srt':
@@ -1051,7 +1082,18 @@ async function main() {
       : flags.quiet ? summarizeResult(result) : result;
     const output = successOutput(command, result, data, flags);
     writeJson(command === 'whoami'
-      ? { ...output, authenticated: result?.authenticated === true }
+      ? {
+          ...output,
+          authenticated: result?.authenticated === true,
+          ...(result?.delegation
+            ? {
+                delegation: {
+                  capabilities: result.delegation.capabilities ?? [],
+                  allowedModes: result.delegation.allowedModes ?? [],
+                },
+              }
+            : {}),
+        }
       : output);
     if (!output.ok) process.exitCode = 2;
     return;

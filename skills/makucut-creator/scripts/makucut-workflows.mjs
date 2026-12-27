@@ -229,7 +229,14 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
         return wrapped(mode, await client.generateSubtitles(workId, saved.revision ?? saved.work?.revision, { source: 'script', language: payload.language }));
       }
       const revision = await resolveRevision(workId, input.revision);
-      const queued = await client.generateSubtitles(workId, revision, { ...payload, source, billingMode: 'platform' });
+      const requestPayload = { ...payload, source, billingMode: 'platform' };
+      if (source === 'voice' && requestPayload.preserveScriptText === undefined && requestPayload.overwriteScriptText !== true) {
+        const work = await getWork(workId);
+        if (work.audioMaster?.subtitles?.scriptText?.trim()) {
+          requestPayload.preserveScriptText = true;
+        }
+      }
+      const queued = await client.generateSubtitles(workId, revision, requestPayload);
       return queued.job
         ? wrapped(mode, await finishJob(queued, input))
         : wrapped(mode, queued, immediateCredits(queued));
@@ -375,6 +382,7 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
         }
         if (!confirmed) lastFrameQuote = { ...quote };
         if (!confirmed) return wrapped(mode, { ...response, status: 'needs_platform_confirmation', workId,
+          requiredConfirm: 'confirmPlatform: true',
           frameScope, pending, count, finalCredits: quote.finalCredits }, quote.finalCredits);
         if (input.revision === undefined) throw new Error('Provide the confirmed revision.');
         const key = 'frames_' + createHash('sha256').update(JSON.stringify([quote.quoteId, hash])).digest('hex');
@@ -502,7 +510,8 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
     const account = direct ? { mode: 'local-worker' } : await resolveMode(input, command);
     if (command === 'render-shot-frames') input.confirmPlatform = options.confirmPlatform ?? confirmPlatform;
     else if (account.mode === 'platform' && (options.confirmPlatform ?? confirmPlatform) !== true) {
-      return wrapped('platform', { status: 'needs_platform_confirmation', command }, null);
+      return wrapped('platform', { status: 'needs_platform_confirmation', command,
+        requiredConfirm: 'confirmPlatform: true' }, null);
     }
     if (account.mode === 'local-worker' && !direct && input.workId) {
       input.revision ??= await resolveRevision(input.workId, input.revision);

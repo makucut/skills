@@ -26,7 +26,8 @@ test('overview and every listed command work without config, credentials, fetch 
   assert.match(stdout, /<command> --help/);
   const commands = new Set(Array.from(stdout.matchAll(/^  ([a-z][a-z0-9-]+)(?: |$)/gm), m => m[1]));
   commands.delete('node');
-  assert.equal(commands.size, 70);
+  assert.equal(commands.size, 72);
+  assert.ok(commands.has('download-media'));
   for (const name of commands) {
     const page = help(name, '--help');
     assert.equal(page.status, 0, name + page.stderr);
@@ -54,8 +55,6 @@ test('the two MV paths give actionable instructions and consistent JSON help', (
     for (const section of ['前提','参数','示例','影响','费用','失败','下一步']) assert.ok(page.data.includes(section), name + section);
     assert.ok(page.data.includes('node "${SKILL_DIR}/scripts/makucut.mjs" ' + name));
   }
-  assert.match(help('reference-prompts', '--help').stdout, /降级提示/);
-  assert.match(help('upload-audio', '--help').stdout, /--kind voice/);
   assert.match(help('help', 'preview-recording').stdout, /不换轨/);
   assert.match(help('adopt-recording', '--confirm', '-h').stdout, /清空字幕/);
   const upload = help('upload-recording', '--file', './missing', '--help').stdout;

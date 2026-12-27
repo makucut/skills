@@ -663,6 +663,18 @@ export function createMakucutClient(options = {}) {
       );
       return Buffer.from(await response.arrayBuffer());
     },
+    downloadMedia: async (workId, fileName) => {
+      const response = await request(
+        `/api/v1/works/${enc(workId)}/media/${enc(fileName)}`,
+        { rawResponse: true },
+      );
+      const bytes = Buffer.from(await response.arrayBuffer());
+      return {
+        bytes,
+        byteSize: bytes.byteLength,
+        contentType: response.headers?.get?.('content-type') ?? null,
+      };
+    },
     submitCandidate: (workId, revision, payload = {}) =>
       request(`/api/v1/works/${enc(workId)}/candidates`, {
         method: 'POST',
@@ -723,8 +735,20 @@ export function createMakucutClient(options = {}) {
       if (body.kind === 'song') {
         // Omitted billingMode defaults to platform on the server. Consent stays local.
         if (body.confirmPlatform !== true) {
-          return { status: 'needs_platform_confirmation', command: 'generate-audio',
-            executionMode: 'platform', platformCreditsEstimated: null };
+          const estimated =
+            typeof body.quote?.finalCredits === 'number'
+              ? body.quote.finalCredits
+              : typeof body.expectedCredits === 'number'
+                ? body.expectedCredits
+                : null;
+          return {
+            status: 'needs_platform_confirmation',
+            command: 'generate-audio',
+            requiredConfirm: 'confirmPlatform: true',
+            executionMode: 'platform',
+            platformCreditsEstimated: estimated,
+            quoteCommand: `quote --json '{"capability":"music","count":1}'`,
+          };
         }
         if (body.billingMode !== undefined && body.billingMode !== 'platform') {
           throw new Error('For an existing song use upload-audio --kind voice.');

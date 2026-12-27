@@ -24,10 +24,10 @@ Use the following labels in both languages.
 - **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
-## Maintainer baseline (2026-12-25)
+## Maintainer baseline (2026-12-27)
 
-Creator sync `c0bffe6` replaces tree `900a3c250ee9a77175c2a908f69f0f1823e3a582`
-with `34bdd366e037a21f726cf64d7c8f4c9241331816`.
+Creator sync `e91cb68` replaces tree `34bdd366e037a21f726cf64d7c8f4c9241331816`
+with `dc192468f20beebfe94d3e05bc078769b65f74a8`.
 All twenty files match the reviewed release snapshot. Keep the source composition
 and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.

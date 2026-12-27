@@ -1,0 +1,145 @@
+# Makucut Creator Guidebook
+
+Complete reference for onboarding, installation, environment variables, detailed workflow paths, billing/ASR FAQ, and troubleshooting. For day-to-day creation order and required gates, see [SKILL.md](../SKILL.md). For JSON schemas, upload limits, and sharing fields, see [work-format.md](work-format.md).
+
+---
+
+## 1. Product scope (pre-render boundary)
+
+Makucut is a **pre-render creative tool**. It stores and previews the intermediate state before final video rendering:
+
+| Makucut handles | Makucut does not handle |
+| --- | --- |
+| Ideas, Fountain outlines, production units, shot recipes | Final 1080p / 4K render |
+| Character / scene / prop / sfx asset cards | Color grading, mixing, mastering, delivery encoding |
+| First/last frames, low-bitrate preview clips | YouTube Shorts / TikTok publishing or distribution |
+| Voice, BGM, SFX, subtitles, low-resolution animatic | Final-video hosting, public video CDN, playback delivery |
+| H5 preview, review links, revision feedback | Platform-side custody of user provider keys |
+| Video pack export (`video-pack.zip` + `render-manifest.json`) | Rendering the pack into a final video |
+
+- **Two supported modes:**
+  - **Local generation / BYOK (Mode A):** run an authorized Local Worker on your machine with your own local provider key, then upload text, media, and subtitle timelines to Makucut (0 platform credits for upload and draft preview). Never upload, paste, or store a provider key on Makucut's website or server.
+  - **Platform generation (Mode B):** use Makucut's platform keys for quoted capabilities (`finalCredits`). Video generation is unavailable on both paths; you can still upload existing video clips and transcribe their audio.
+  - **Legacy server-side BYOK (`billingMode: "byok"`):** deprecated and being removed in Phase 1. Do not use it for new work.
+- **Membership note:** Free / Creator (US$9.90/month) / Studio (US$19.90/month) recurring Creem subscription; cancellation keeps access through the current billing period, with a 7-day grace after failed payment. Membership does **not** include consumable credits. Do not promise purchasable membership until enabled on the site.
+
+---
+
+## 2. Registration, delegation tokens, and least privilege
+
+1. Register and sign in at `${MAKUCUT_BASE_URL}/studio/` (not root `/`, which is the public work portal).
+2. Issue a delegation token (`mc_dlg_*`) in Studio → Account drawer → Agent Delegation (or via `POST /api/v1/creator/delegations` with a primary session).
+3. **Least privilege:** for upload-only Mode A workflows, issue a token with `workOps: ["read", "write"]`, `capabilities: []`, and `allowedModes: ["byok"]` so platform billing endpoints return `403 DELEGATION_FORBIDDEN`.
+4. Never ask users to paste tokens into chat, logs, works, assets, prompts, or commits.
+
+---
+
+## 3. Install, script path, and authentication
+
+- **Install Creator Skill:** `npx skills add makucut/skills` (select `makucut-creator`; add `-g` for global). Fallback bundle: `GET ${MAKUCUT_BASE_URL}/api/v1/agent/skill.zip`.
+- **Install Local Worker Skill:** `npx skills add makucut/skills` (select `makucut-local-worker`).
+- **CLI convention:** requires zero-dependency Node 22+. Always reference `SKILL_DIR`:
+
+```bash
+export SKILL_DIR="<directory containing SKILL.md>"
+node "${SKILL_DIR}/scripts/makucut.mjs" connect --base-url "https://makucut.com"
+node "${SKILL_DIR}/scripts/makucut.mjs" connection-status --output json
+```
+
+- `connect` prompts once for `mc_dlg_*`, calls `whoami`, and writes `~/.config/makucut/creator.env` (`0600`). Re-run `connect` to replace an expired/revoked token.
+- `--basic-auth username:password` is only for separately gated test gateways; the CLI sends Basic Auth in `Authorization` and the delegation token in `X-Makucut-Authorization`.
+- `connection-status` reads top-level `connected` / `data.status`; `whoami` reads `authenticated`. Only `connected: true` / `authenticated: true` confirms authentication.
+- **Revisions:** use `--select work.revision` for `create-work` / `get-work` / `patch-work`; use `--select revision` for unit/shot writes, media uploads, and script-to-subtitles.
+
+---
+
+## 4. Environment variables & precedence
+
+CLI priority order: **CLI flags → saved `~/.config/makucut/creator.env` → process environment variables**.
+
+| Variable | Purpose |
+| --- | --- |
+| `MAKUCUT_BASE_URL` | API base URL (e.g. `https://makucut.com`) |
+| `MAKUCUT_TOKEN` | Delegation token (`mc_dlg_*`) |
+| `MAKUCUT_TEST_*` | Test-site overrides; if a saved `creator.env` exists it takes precedence — pass `--config /dev/null` when testing with env vars |
+| `DASHSCOPE_ENDPOINT` | DashScope endpoint for Local Worker |
+| `DASHSCOPE_BASE_URL` | **Ignored** by Local Worker; switch to `DASHSCOPE_ENDPOINT` |
+
+> **Important:** Local Worker does **not** automatically source `~/.zshrc`. Export required variables in the launch shell or configured env file. Do not instruct non-technical creators to hand-edit `.zshrc`.
+
+---
+
+## 5. Detailed workflow paths
+
+### 5a. Local Worker text bridge (`needs_local_text`)
+
+```bash
+step=$(node "${SKILL_DIR}/scripts/makucut.mjs" split-shots --work-id "$WORK_ID" --revision "$REV" --execution-mode local-worker --output json)
+jq -e '.data.status == "needs_local_text"' <<<"$step" >/dev/null
+jq -n --argjson s "$step" '{promptTier:"basic",outputSchemaVersion:1,basicPrompt:$s.data.basicPrompt,workId:$s.workId,revision:$s.revision,subject:"split-shots"}' > basic-text-req.json
+node "$LOCAL_WORKER_CLI" basic-text basic-text-req.json > basic-text-out.json
+jq -e 'type == "object" and (.units | type == "array" and length > 0)' basic-text-out.json >/dev/null
+node "${SKILL_DIR}/scripts/makucut.mjs" split-shots --work-id "$WORK_ID" --revision "$(jq -r .revision <<<"$step")" --local-result-file basic-text-out.json --output json
+```
+
+For queued Local Worker jobs without a daemon, enqueue with `--no-wait`, run `node "$LOCAL_WORKER_CLI" run --once --work-id "$WORK_ID" --job-id "$JOB_ID"`, then `wait-job` and `get-work`.
+
+### 5b. V5 MV recording candidates (0 platform credits)
+
+Require `mv-v5.1` with `recordings` (supports MP3/M4A/WAV/OGG/WebM, ≤ 20 MiB, ≤ 10 min):
+
+```bash
+cli="${SKILL_DIR}/scripts/makucut.mjs"
+node "$cli" upload-recording --work-id "$W" --revision "$REV" --type song --file "$AUDIO" --idempotency-key "$UPLOAD_KEY"
+node "$cli" list-recordings --work-id "$W"
+node "$cli" preview-recording --work-id "$W" --candidate-id "$TAKE" --file-id "$FILE" --out ./listen.wav
+# Only after explicit approval:
+node "$cli" adopt-recording --work-id "$W" --revision "$REVIEWED_REV" --candidate-id "$TAKE" --file-id "$FILE" --idempotency-key "$ADOPT_KEY" --confirm
+```
+
+### 5c. Existing 9-unit work: edit unit 7 only
+
+1. `export-table --work-id "$W" --scope units` (0 credits).
+2. `preflight-table --work-id "$W" --json-file ./unit7-edited.json` (retain `changeDigest`).
+3. `apply-table --work-id "$W" --json-file ./unit7-reviewed.json --idempotency-key "$TABLE_KEY"`.
+4. Use `patch-unit --unit-id "$U7"` for single-unit edits, `estimate-shots` for read-only estimates, and `generate-shots` only after quoting `creative_script` / `shot_frame` and explicit confirmation. Do not call `split-units` for single-unit edits.
+
+### 5d. Delete, reorder, export, review MP4, share, and transfer
+
+- `delete-unit`, `reorder-units` (`{"unitIds":[...]}`), `delete-shot`, `reorder-shots` (`{"shotIds":[...]}`).
+- `export-video-pack --work-id "$W" --revision "$REV"` → `video-pack.zip` + `render-manifest.json` (0 credits).
+- `export-review-mp4 --pack <video-pack.zip> --out <review.mp4>` (0 credits, local `ffmpeg`).
+- `submit-candidate --work-id "$W" --revision "$REV"` (immutable H5 preview snapshot; requires `canSubmitCandidate` and all shots complete).
+- `update-sharing --work-id "$W" --visibility h5_only|public_materials|code_materials` (requires `--allow-download --consent-confirmed` for downloads; `--access-code` 4–32 chars for code mode).
+- `transfer-work` (or `export-work` / `import-work` / `verify-work`) moves editable works across environments.
+
+### 5e. Song-first MV tables & read-only card comparison
+
+- Run `mv-presets` first and require `mvTables.schemaVersion === 1`, `catalogVersion`, and `cards`.
+- Compare a card without writes: `compare-card --work-id "$W" --scope work|unit|shot --card-id "$CARD" --version "$VERSION" --select summary`.
+- For empty shot tables, `complete-shots --unit-id "$U" --json-file rows.json` previews candidate rows; `preflight-table` → `apply-table` persists reviewed diffs.
+
+---
+
+## 6. Billing & ASR quota FAQ
+
+- **Voice generation (`voice_line`):** quoted in credits (`finalCredits`). Show the quote and confirm before submitting.
+- **Platform ASR (`generate-subtitles --source voice|video`):** **0 credits**, consumes cumulative **ASR quota** (`freeRemaining` / `paidRemaining` in `asr_quotas`; 10 free uses per account, +7 uses per US$1 of credit-pack purchases). Do not poll `asr-quota` proactively.
+- **On `402 INSUFFICIENT_CREDITS` with `reason: "asr_quota_exhausted"`:** tell the user quota is exhausted, run `payments-catalog` / `create-checkout --sku <id> --return-url /me`, and hand over `checkoutUrl`. Never automate payment.
+- **External SRT / `source: "script"`:** **0 credits**, **0 ASR quota**.
+- **Media uploads, `download-media`, and draft preview:** **0 credits**.
+
+---
+
+## 7. Troubleshooting FAQ
+
+| Symptom | Action |
+| --- | --- |
+| `401 Unauthorized` | Re-issue a `mc_dlg_*` delegation token in Studio → Agent Delegation and re-run `connect`. Do not guess tokens. |
+| `needs_platform_confirmation` | Show the quoted `finalCredits` and exact parameter (`confirmPlatform: true` in JSON), then re-run only after explicit approval. |
+| Local Worker missing `--test-gateway` | Re-run the `basic-text` command with `--test-gateway` pointing to the test gateway configuration. |
+| `409 WORKFLOW_PREREQUISITE_REQUIRED` | Run `state --work-id <id>`, complete missing prerequisites (e.g. `configConfirmed: true` or audio + timed subtitles), refresh `revision`, and retry. |
+| `409 REVISION_CONFLICT` | Run `get-work`, merge onto the latest `revision`, and retry. |
+| `pending_reconcile` | Stop immediately. Do **not** resubmit. Report `jobId` so the user clicks "Check status" in Studio → Recent Jobs. |
+| `413` on audio upload | Keep the draft, check `list-recordings` first, report `.error.httpStatus` and optional `traceId`. Do not auto-retry or compress without consent. |
+| `DASHSCOPE_BASE_URL` ignored | Set `DASHSCOPE_ENDPOINT` in the launch shell (Local Worker does not read `.zshrc`). |

@@ -46,6 +46,17 @@ export async function loadCreatorConfig(options = {}) {
     if (error.code !== 'ENOENT') throw error;
   }
 
+  const hasSavedKeys = CONFIG_KEYS.some((key) => Boolean(saved[key]?.trim()));
+  const hasTestEnv = Object.entries(env).some(
+    ([key, val]) => key.startsWith('MAKUCUT_TEST_') && Boolean(val?.trim()),
+  );
+  if (hasSavedKeys && hasTestEnv && configPath !== '/dev/null') {
+    const warn = options.warn ?? ((message) => console.error(message));
+    warn(
+      `[makucut] Warning: MAKUCUT_TEST_* env vars are set, but saved config (${configPath}) takes precedence. Use --config /dev/null or clear saved keys to avoid unintended overrides.`,
+    );
+  }
+
   const value = (savedValue, envName) => savedValue?.trim() || env[envName]?.trim() || '';
   return {
     configPath,

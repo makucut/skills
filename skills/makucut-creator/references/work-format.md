@@ -31,6 +31,17 @@ This is a compact field reference for external agents that read and write Makucu
 
 `create-work` requires explicit `title`, `genre`, and `directorStyle`. If an external agent sends a `genre`, `directorStyle`, or `unit.recipe.presetId` that is not in the platform presets, the server does not return `400` for an enum mismatch. It normalizes the value to the safe fallback `"other"` and keeps the custom description in an allowed notes field.
 
+### Style single source of truth (`mv.direction` / `mv.music`)
+
+For MV works, `mv.direction` and `mv.music` are the **single source of truth** for visual and music style. Top-level `directorStyle` and `musicIntent` are write-compatibility inputs and read-back compatibility mirrors only; do not dual-write conflicting values.
+
+| Top-level field (compatibility) | Canonical MV field (source of truth) | Behavior |
+| --- | --- | --- |
+| `directorStyle` | `mv.direction` (`values`: visual style / color / lighting / composition) | Mapped on write when `mv.direction` is not already confirmed; returned compatibly on read |
+| `musicIntent` | `mv.music` (7 music-style default dimensions) | Mapped on write without overwriting confirmed `mv.music` selections; returned compatibly on read |
+
+To avoid drift, prefer reading and updating `mv.direction` / `mv.music` directly on existing MV works.
+
 ---
 
 ## MV song and visual plan
@@ -54,9 +65,6 @@ write_mv patch-work --json '{"audioMaster":{"subtitles":{"scriptText":"Night\nWi
 write_mv upload-audio --kind voice --file song.wav
 write_mv patch-work --json "$(jq -nc '{audioMaster:{subtitles:{cues:["Night","Wind","Light","Sun","Day"]|to_entries|map({id:("cue_mv_line_"+(.key|tostring)),text:.value,startMs:(.key*3000),endMs:((.key+1)*3000)})}}}')"
 write_mv patch-work --json '{"mvOutline":{"kind":"mv","conceptSummary":"Dawn","visualMotifs":["Pier"]}}'
-# Optional 0-credit read-only prompt preview. Active members: direct / edit / custom.
-# Non-members (including grace/expired): direct / custom only.
-mc reference-prompts --work-id "$w" --stage units
 mc get-work --work-id "$w" --select work.mvOutline
 mc state --work-id "$w" --select nextPrimaryAction | grep -x upsert-unit
 write_mv upsert-unit --json '{"title":"Dawn","nodeType":"watch"}'
@@ -135,6 +143,7 @@ Key constraints:
 - **Assign subtitles by shot yourself.** If you already have a script, call `generate-subtitles` with `source: "script"`; when shots exist, time is assigned per shot at 0 platform credits. The synchronous response is `{ subtitles, revision }`; read it back, adjust cues, and write them again.
 - **Generate voiceover and subtitles in one call.** Use `generate-audio` with `kind: "voice"`, `includeSubtitles: true`, and `scriptText`. The audio track and cues are written in the same revision. Omit `voicePresetId` for the default voice, or pass a CosyVoice voice ID that supports timestamps in the selected region.
 - **Transcribe an existing recording.** Upload a separate voiceover, then call `generate-subtitles` with `source: "voice"`. Add `preserveScriptText: true` to keep an existing script; timed cues still come from the recording. If no script exists, recognized text is written.
+- **Local DashScope ASR → upload SRT (0 credits, 0 ASR quota).** Run DashScope ASR locally on your machine to produce an `.srt` file, then preview and apply it with `preflight-srt --work-id <id> --file <path.srt>` → `save-srt --work-id <id> --file <path.srt> --revision <n> --digest <digest> --save-draft` (do not enter timestamps manually).
 - **Voice generation** is quoted as `voice_line` (show the current quote’s `finalCredits` and obtain approval before submitting). The legacy DashScope BYOK path is being removed; for local voice, generate on your machine and upload the audio instead. **ASR transcription** costs no credits but consumes the account's ASR quota (see 2b). Both return `202 { job, replayed }`; use `wait-job` until success, then read `get-work --select work.audioMaster`. Generated MP3 files are available at `GET /api/v1/works/:workId/media/<voice.file.fileId>.mp3` with work authorization.
 - SRT can be converted to cues for import or standalone rendering. When merging multiple voice segments, convert each segment's timestamps to the global timeline first and resolve adjacent overlaps.
 

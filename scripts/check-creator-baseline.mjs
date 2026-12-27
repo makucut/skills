@@ -12,7 +12,7 @@ const read = path => readFileSync(root + path, 'utf8');
 const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, encoding: 'utf8' }).trim();
 const names = (text, pattern) => new Set(Array.from(text.matchAll(pattern), m => m[1]));
 const tree = run('git', 'rev-parse', 'HEAD:' + mirror);
-assert.equal(tree, '34bdd366e037a21f726cf64d7c8f4c9241331816', 'Review the new Creator tree before updating the baseline');
+assert.equal(tree, 'dc192468f20beebfe94d3e05bc078769b65f74a8', 'Review the new Creator tree before updating the baseline');
 assert.equal(run('git', 'status', '--porcelain', '--', mirror), '', 'Uncommitted Creator changes');
 
 // Parse usage lines only. The explanatory sentence about two workflows is not a command.
@@ -24,7 +24,7 @@ direct.add('connect');
 direct.add('connection-status');
 const registered = new Set([...direct, ...WORKFLOW_COMMANDS, ...TRANSFER_COMMANDS]);
 assert.deepEqual([...advertised].sort(), [...registered].sort(), 'Help and CLI dispatch differ');
-assert.equal(registered.size, 70);
+assert.equal(registered.size, 72);
 console.log('Creator', tree, 'commands', registered.size);
 
 const examplePattern = /makucut\.mjs"?[^\S\r\n]+([a-z][a-z0-9-]*)/g;
@@ -45,7 +45,7 @@ const chinese = examples('README-cn.md');
 assert.deepEqual(english, chinese, 'Quick starts differ');
 assert.deepEqual(english, new Set(['connect', 'manifest', 'whoami']));
 check('README pair', english, 3);
-for (const [file, count] of [['SKILL.md', 44], ['references/work-format.md', 10]]) {
+for (const [file, count] of [['SKILL.md', 3], ['references/work-format.md', 10]]) {
   check(file, examples(mirror + '/' + file), count);
 }
 const guide = read('AGENTS.md').split('## Guide one decision at a time')[1]?.split('## Ownership')[0];
