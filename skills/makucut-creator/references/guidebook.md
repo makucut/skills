@@ -119,6 +119,63 @@ node "$cli" adopt-recording --work-id "$W" --revision "$REVIEWED_REV" --candidat
 - Compare a card without writes: `compare-card --work-id "$W" --scope work|unit|shot --card-id "$CARD" --version "$VERSION" --select summary`.
 - For empty shot tables, `complete-shots --unit-id "$U" --json-file rows.json` previews candidate rows; `preflight-table` → `apply-table` persists reviewed diffs.
 
+### 5f. External generation → upload back to shots and audio tracks
+
+When a generation step or node is unavailable, unsupported, or declined on-platform, guide the creator to generate the file with their own **authorized external tool** (local or BYOK outside Makucut) and upload it back to the exact existing target (0 platform credits). Do **not** promise arbitrary node injection or completing an in-flight generation job by uploading a file.
+
+**Three distinct states (never conflate them):**
+1. **Asset ingestion (素材入库):** file bytes stored as a candidate or asset (for example `upload-recording` or `upload-asset`). Does **not** switch the active master track or change storyboard order.
+2. **Binding (绑定到目标):** attaching a file to a specific shot slot or active audio track (`upload-shot`, `upload-audio`, or `adopt-recording --confirm`). Changes the draft `revision` and what playback/export uses.
+3. **Job completion (任务完成):** an asynchronous server/Worker job reaching `succeeded`. Uploading a local file never marks a queued, running, or `pending_reconcile` job as complete.
+
+**Required pre-flight and confirmation gates:**
+- Always run `get-work --work-id "$W"` first to read the real `unitId`, `shotId`, `revision`, and current content of the target slot.
+- Check live site capability via `manifest` (and `mv-presets` / `list-recordings` when using MV recordings) — file format and size limits follow the site `manifest`.
+- If the target slot or active track already has content, show the user what will be replaced and obtain explicit approval **before** running any write command.
+
+**Target routing and copy-pasteable examples (set `cli` first; every command uses a single valid enum value):**
+
+```bash
+cli="${SKILL_DIR}/scripts/makucut.mjs"
+
+# Shot still / start frame
+node "$cli" upload-shot --work-id "$W" --unit-id "$U" --shot-id "$S" --revision "$REV" --slot referenceFrame --file ./start.png
+
+# Shot motion end frame (requires framePrompts.motionType="action" on the target shot)
+node "$cli" upload-shot --work-id "$W" --unit-id "$U" --shot-id "$S" --revision "$REV" --slot endFrame --file ./end.png
+
+# Existing video clip (does not generate video or run ASR automatically)
+node "$cli" upload-shot --work-id "$W" --unit-id "$U" --shot-id "$S" --revision "$REV" --slot videoClip --file ./clip.mp4
+
+# Direct write: master voice / MV song (--kind must not be mixed with --type or --disposition)
+node "$cli" upload-audio --work-id "$W" --revision "$REV" --kind voice --file ./song.mp3
+
+# Direct write: full-work background music
+node "$cli" upload-audio --work-id "$W" --revision "$REV" --kind bgm --file ./bgm.mp3
+
+# Candidate recording (safe ingest, no master switch; pass --type song for vocals)
+node "$cli" upload-recording --work-id "$W" --revision "$REV" --type song --file ./take.wav --idempotency-key "$UPLOAD_KEY"
+
+# For an instrumental candidate instead, pass --type instrumental:
+node "$cli" upload-recording --work-id "$W" --revision "$REV" --type instrumental --file ./take-inst.wav --idempotency-key "$UPLOAD_INST_KEY"
+
+# Only after preview-recording and explicit user approval (high-impact overwrite):
+node "$cli" adopt-recording --work-id "$W" --candidate-id "$TAKE" --file-id "$FILE" --revision "$REVIEWED_REV" --idempotency-key "$ADOPT_KEY" --confirm
+```
+
+**Overwrite risk:** `adopt-recording --confirm` writes the master track. Changing a song sets `requiresTimingReview`; adopting `instrumental` clears and disables subtitles. Always run `preview-recording` first.
+
+**Target-specific read-back fields (do not assume `trackVersion` exists on all targets):**
+- After `upload-shot`: run `get-work --work-id "$W"` and verify the new `revision` plus the target shot's `referenceFrame.startFrame` (`referenceFrame`), `referenceFrame.endFrame` (`endFrame`, only when `motionType=action`), or `videoClip` field.
+- After `upload-audio --kind voice` or `--kind bgm`: run `get-work --work-id "$W" --select work.audioMaster --output json` and verify the top-level `revision` plus `data.voice.file.fileId` or `data.bgm.file.fileId`.
+- After `upload-recording`: run `list-recordings --work-id "$W"` and verify the new `revision` plus the candidate's `candidateId`, `fileId`, type, duration, and source.
+- After `adopt-recording --confirm`: read back `master` via `list-recordings --work-id "$W"` and `get-work --work-id "$W"`, verifying `master.fileId`, `master.trackVersion`, `requiresTimingReview`, `audioMaster.voice.file.fileId`, and the new `revision`.
+
+**Recovery:**
+- On `409 REVISION_CONFLICT`: stop, call `get-work`, inspect concurrent edits, and merge with user confirmation before re-uploading (never change `--idempotency-key` to force a retry).
+- On `413` or timeout / unclear receipt: stop, inspect `get-work` or `list-recordings` first, preserve the local file and any `traceId` / `jobId`, and never blindly re-upload or auto-compress.
+- On `pending_reconcile`: stop and ask the user to check Studio → Recent Jobs.
+
 ---
 
 ## 6. Billing & ASR quota FAQ
