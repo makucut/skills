@@ -101,9 +101,9 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `e91cb68` | 已发布安装基线 | 72 |
-| Creator sync `c0bffe6` | 上一版基线 | 70 |
-| Creator sync `38162a8` | 更早基线 | 69 |
+| Creator sync `c7e7d5e` | 已发布安装基线 | 72 |
+| Creator sync `e91cb68` | 上一版基线 | 72 |
+| Creator sync `c0bffe6` | 更早基线 | 70 |
 
 下方快速开始只适用于已发布基线。指导用户前，先运行已安装的 `node "$SKILL_DIR/scripts/makucut.mjs" --help`，并与上表比对。更大的公开命令列表不代表可以执行未经复核的工作流。
 
@@ -181,7 +181,7 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`makucut-collaborator` 直接在本仓库维护。`validate.sh` 运行现有 Creator Skill 的零依赖 Node 测试。
+`makucut-collaborator` 直接在本仓库维护。`validate.sh` 离线运行 `scripts/check-creator-baseline.mjs`、`scripts/test-creator-baseline.mjs` 及全部 `skills/makucut-creator/tests/*.test.mjs`（与 `.github/workflows/creator.yml` 同一门禁）。
 
 ## License
 

@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `c0bffe6`, Node.js 22+. Check the installed
+Baseline: Creator sync `c7e7d5e`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -26,9 +26,9 @@ Use the following labels in both languages.
 
 ## Maintainer baseline (2026-12-27)
 
-Creator sync `e91cb68` replaces tree `34bdd366e037a21f726cf64d7c8f4c9241331816`
-with `dc192468f20beebfe94d3e05bc078769b65f74a8`.
-All twenty files match the reviewed release snapshot. Keep the source composition
+Creator sync `c7e7d5e` replaces tree `dc192468f20beebfe94d3e05bc078769b65f74a8`
+with `92dc1c688515d6b73c4473fae9676dd90c466122`.
+All 23 files match the reviewed release snapshot. Keep the source composition
 and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.
 The six MV table commands are client capabilities only. Stop unless the selected
@@ -131,15 +131,17 @@ From a clean public checkout on `main`, run these offline checks before a PR:
 
 ```sh
 git rev-parse HEAD
-node scripts/check-creator-baseline.mjs
 node skills/makucut-creator/scripts/makucut.mjs --help
 ./scripts/validate.sh
-node --test skills/makucut-creator/tests/config.test.mjs
 git diff --check
 ```
 
-Expect 68 unique advertised commands matching dispatch, 3 shared README
-commands, 42 Creator and 6 format example names, and 29 guidance names.
+`./scripts/validate.sh` is the shared offline gate used by `.github/workflows/creator.yml`
+(`MAKUCUT_LIVE_TESTS=0`). It runs `scripts/check-creator-baseline.mjs`,
+`scripts/test-creator-baseline.mjs`, and all `skills/makucut-creator/tests/*.test.mjs`.
+
+Expect 72 unique advertised commands matching dispatch, 3 shared README
+commands, 3 Creator and 10 format example names, and 29 guidance names.
 The check covers explicit CLI invocations and the guidance table and stops.
 Review flags, input semantics and bilingual policy wording separately.
 Expect zero test failures and no whitespace errors. Check links and compare both languages for the same decisions and stops.

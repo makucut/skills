@@ -1067,7 +1067,21 @@ test('missing Worker access allows manual text only and video ASR requires expli
     const asr = workflows['generate-subtitles'];
     await assert.rejects(asr({ ...input, payload }), /active membership/);
     const platform = { ...input, executionMode: 'platform', payload };
-    assert.equal((await asr(platform)).status, 'needs_platform_confirmation');
+    const videoUnconfirmed = await asr(platform);
+    assert.equal(videoUnconfirmed.status, 'needs_platform_confirmation');
+    assert.equal(videoUnconfirmed.platformCreditsEstimated, null);
+    assert.equal(videoUnconfirmed.message, undefined);
+    const voiceUnconfirmed = await asr({
+      ...input,
+      executionMode: 'platform',
+      payload: { source: 'voice', language: 'zh' },
+    });
+    assert.equal(voiceUnconfirmed.status, 'needs_platform_confirmation');
+    assert.equal(voiceUnconfirmed.command, 'generate-subtitles');
+    assert.equal(voiceUnconfirmed.requiredConfirm, 'confirmPlatform: true');
+    assert.equal(voiceUnconfirmed.platformCreditsEstimated, 0);
+    assert.match(voiceUnconfirmed.message, /本次转写不扣平台积分，将消耗 1 次累计 ASR 额度/);
+    assert.match(voiceUnconfirmed.message, /confirmPlatform: true/);
     assert.equal(posts.length, 0);
     await execFileAsync(process.execPath, [
       join(SKILL_ROOT, 'scripts/makucut.mjs'), 'generate-subtitles', '--work-id', 'wrk_test',
@@ -1630,4 +1644,145 @@ test('render-shot-frames local-worker with --no-wait enqueues all selected shots
     assert.equal(res.failed[0].shotId, 'sht_2');
     assert.equal(res.failed[0].status, 'failed');
   });
+});
+
+test('CLI JSON preserves only exact asr_quota_exhausted reason for generate-subtitles HTTP 402', async (t) => {
+  const workId = 'wrk_01JFK8X2M9Q4R7T2';
+  const requests = [];
+  let scenario = {
+    status: 402,
+    error: { code: 'INSUFFICIENT_CREDITS', message: 'Quota exhausted.' },
+  };
+  const server = createServer((req, res) => {
+    requests.push(`${req.method} ${req.url}`);
+    if (req.method === 'GET' && req.url === `/api/v1/works/${workId}`) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ work: { id: workId, revision: 3 } }));
+      return;
+    }
+    res.writeHead(scenario.status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: scenario.error }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const dir = await mkdtemp(join(tmpdir(), 'makucut-asr-402-cli-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const runCli = async (args, { json = true } = {}) => {
+    requests.length = 0;
+    const result = await execFileAsync(process.execPath, [
+      join(SKILL_ROOT, 'scripts/makucut.mjs'),
+      ...args,
+      '--config', join(dir, 'connection.env'),
+      '--base-url', baseUrl,
+      ...(json ? ['--output', 'json'] : []),
+    ], {
+      env: { ...process.env, MAKUCUT_TOKEN: 'mc_dlg_asr402_cli_test', MAKUCUT_BASIC_AUTH: '' },
+    }).catch((err) => err);
+    return {
+      code: result.code ?? 0,
+      stdout: result.stdout ?? '',
+      stderr: result.stderr ?? '',
+      requests: [...requests],
+      parsed: json ? JSON.parse(result.stdout) : null,
+    };
+  };
+
+  const subtitleArgs = [
+    'generate-subtitles',
+    '--work-id', workId,
+    '--revision', '3',
+    '--execution-mode', 'platform',
+    '--json', JSON.stringify({ source: 'voice', language: 'zh', executionMode: 'platform', confirmPlatform: true }),
+  ];
+
+  // Positive: generate-subtitles + HTTP 402 + exact reason=asr_quota_exhausted
+  scenario = {
+    status: 402,
+    error: {
+      code: 'INSUFFICIENT_CREDITS',
+      message: 'ASR 转字幕次数已到限额，购买积分包后可恢复额度。',
+      reason: 'asr_quota_exhausted',
+      feature: 'asr',
+      freeRemaining: 0,
+      paidRemaining: 0,
+      catalogEndpoint: '/api/v1/payments/catalog',
+      checkoutEndpoint: '/api/v1/payments/checkout',
+    },
+  };
+  const exhaustedJson = await runCli(subtitleArgs);
+  assert.equal(exhaustedJson.code, 1);
+  assert.equal(exhaustedJson.stderr, '');
+  assert.equal(exhaustedJson.requests.length, 2);
+  assert.equal(exhaustedJson.parsed.ok, false);
+  assert.equal(exhaustedJson.parsed.error.httpStatus, 402);
+  assert.equal(exhaustedJson.parsed.error.code, 'INSUFFICIENT_CREDITS');
+  assert.deepEqual(exhaustedJson.parsed.error.context, { reason: 'asr_quota_exhausted' });
+
+  // Regression: default text mode still reports the error context on stderr
+  const exhaustedText = await runCli(subtitleArgs, { json: false });
+  assert.equal(exhaustedText.code, 1);
+  assert.equal(exhaustedText.requests.length, 2);
+  assert.match(exhaustedText.stderr, /asr_quota_exhausted/);
+
+  // Negative 1: other 402 reason is dropped while numeric credit fields remain
+  scenario = {
+    status: 402,
+    error: {
+      code: 'INSUFFICIENT_CREDITS',
+      message: '可用积分不足，请充值后重试。',
+      reason: 'credit_balance_low',
+      availableCredits: 5,
+      requiredCredits: 20,
+    },
+  };
+  const otherReason = await runCli(subtitleArgs);
+  assert.equal(otherReason.code, 1);
+  assert.equal(otherReason.requests.length, 2);
+  assert.deepEqual(otherReason.parsed.error.context, { availableCredits: 5, requiredCredits: 20 });
+
+  // Negative 2: missing reason stays empty
+  scenario = {
+    status: 402,
+    error: { code: 'INSUFFICIENT_CREDITS', message: '需要积分才能继续操作。' },
+  };
+  const missingReason = await runCli(subtitleArgs);
+  assert.equal(missingReason.code, 1);
+  assert.equal(missingReason.requests.length, 2);
+  assert.deepEqual(missingReason.parsed.error.context, {});
+
+  // Negative 3: non-402 status does not pass through asr_quota_exhausted
+  scenario = {
+    status: 409,
+    error: {
+      code: 'REVISION_CONFLICT',
+      message: 'Conflict.',
+      reason: 'asr_quota_exhausted',
+    },
+  };
+  const non402 = await runCli(subtitleArgs);
+  assert.equal(non402.code, 1);
+  assert.equal(non402.requests.length, 2);
+  assert.deepEqual(non402.parsed.error.context, {});
+
+  // Negative 4: other commands do not pass through asr_quota_exhausted on HTTP 402
+  scenario = {
+    status: 402,
+    error: {
+      code: 'INSUFFICIENT_CREDITS',
+      message: 'Quota exhausted.',
+      reason: 'asr_quota_exhausted',
+    },
+  };
+  const otherCommand = await runCli([
+    'patch-work',
+    '--work-id', workId,
+    '--revision', '3',
+    '--json', '{}',
+  ]);
+  assert.equal(otherCommand.code, 1);
+  assert.equal(otherCommand.requests.length, 1);
+  assert.equal(otherCommand.parsed.error.httpStatus, 402);
+  assert.deepEqual(otherCommand.parsed.error.context, {});
 });

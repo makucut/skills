@@ -21,5 +21,4 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - run: node scripts/check-creator-baseline.mjs
-      - run: node --test skills/makucut-creator/tests/*.test.mjs
+      - run: ./scripts/validate.sh

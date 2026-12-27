@@ -80,6 +80,9 @@ export function failureOutput(command, error) {
   if (command === 'upload-recording' && error?.status === 413 && error.context?.traceId) {
     context.traceId = error.context.traceId;
   }
+  if (isHttp && command === 'generate-subtitles' && error.status === 402 && error.context?.reason === 'asr_quota_exhausted') {
+    context.reason = 'asr_quota_exhausted';
+  }
   const jobId = safeId(error?.context?.jobId, 'job_');
   if (jobId) context.jobId = jobId;
   return {

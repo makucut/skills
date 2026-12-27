@@ -36,6 +36,18 @@ test('overview and every listed command work without config, credentials, fetch 
   }
 });
 
+test('quote and download-media help examples do not duplicate the command name', () => {
+  const quoteHelp = help('quote', '--help');
+  assert.equal(quoteHelp.status, 0);
+  assert.match(quoteHelp.stdout, /示例\s+.* quote --json '\{"capability":"music","count":1\}' --output json/);
+  assert.doesNotMatch(quoteHelp.stdout, /\bquote quote\b/);
+
+  const downloadHelp = help('download-media', '--help');
+  assert.equal(downloadHelp.status, 0);
+  assert.match(downloadHelp.stdout, /示例\s+.* download-media --work-id wrk_demo0001 --file fil_demo0001\.mp3 --out \.\/song\.mp3/);
+  assert.doesNotMatch(downloadHelp.stdout, /\bdownload-media download-media\b/);
+});
+
 test('the two MV paths give actionable instructions and consistent JSON help', () => {
   for (const [name, marker] of Object.entries({
     connect: /whoami/, 'create-work': /mv_song_v1/, state: /get-work/,
