@@ -510,6 +510,14 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
     const account = direct ? { mode: 'local-worker' } : await resolveMode(input, command);
     if (command === 'render-shot-frames') input.confirmPlatform = options.confirmPlatform ?? confirmPlatform;
     else if (account.mode === 'platform' && (options.confirmPlatform ?? confirmPlatform) !== true) {
+      if (command === 'generate-subtitles' && payload.source === 'voice') {
+        return wrapped('platform', {
+          status: 'needs_platform_confirmation',
+          command,
+          requiredConfirm: 'confirmPlatform: true',
+          message: '本次转写不扣平台积分，将消耗 1 次累计 ASR 额度。确认后请在原 JSON 中设置 confirmPlatform: true 并保留其他参数。',
+        }, 0);
+      }
       return wrapped('platform', { status: 'needs_platform_confirmation', command,
         requiredConfirm: 'confirmPlatform: true' }, null);
     }
