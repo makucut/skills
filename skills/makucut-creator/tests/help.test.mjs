@@ -48,6 +48,40 @@ test('quote and download-media help examples do not duplicate the command name',
   assert.doesNotMatch(downloadHelp.stdout, /\bdownload-media download-media\b/);
 });
 
+test('upload-audio help documents direct write boundaries, safety checks and recovery without invented flags', () => {
+  const result = help('upload-audio', '--help', '--output', 'json');
+  assert.equal(result.status, 0, result.stderr);
+  const page = JSON.parse(result.stdout);
+  assert.equal(page.ok, true);
+  assert.equal(page.command, 'help');
+  const text = page.data;
+
+  for (const section of ['前提', '参数', '示例', '影响', '费用', '失败', '下一步']) {
+    assert.ok(text.includes(section), `missing section: ${section}`);
+  }
+  assert.match(text, /node "\$\{SKILL_DIR\}\/scripts\/makucut\.mjs" upload-audio --work-id "\$W" --kind voice --revision "\$REV" --file \.\/master\.wav/);
+  assert.doesNotMatch(text, /\bupload-audio upload-audio\b/);
+
+  // Positive: direct write vs candidate flow, preflight/consent/read-back/no blind retry
+  assert.match(text, /voice[\s\S]*bgm/);
+  assert.match(text, /直接写入/);
+  assert.match(text, /upload-recording/);
+  assert.match(text, /adopt-recording --confirm/);
+  assert.match(text, /核对目标[\s\S]*已有内容[\s\S]*明确同意/);
+  assert.match(text, /409[\s\S]*超时[\s\S]*禁止盲目重传[\s\S]*get-work/);
+  assert.match(text, /直写后用 get-work 核对对应的 audioMaster\.voice 或 audioMaster\.bgm.*fileId.*revision/);
+  assert.match(text, /时长以实际回执字段为准/);
+  assert.match(text, /list-recordings 仅读取 MV master\/recordings（不能验证 BGM），仅候选流程使用/);
+  assert.match(text, /0 平台积分/);
+
+  // Negative: no generic get-work / list-recordings pairing, invented CLI flags or fixed credit charges
+  assert.doesNotMatch(text, /get-work\s*\/\s*list-recordings/);
+  assert.doesNotMatch(text, /--idempotency-key|--slot|--overwrite/);
+  assert.doesNotMatch(text, /upload-audio[^\n]*--confirm/);
+  assert.doesNotMatch(text, /[1-9]\d* 平台积分/);
+  assert.deepEqual(readdirSync(home), []);
+});
+
 test('the two MV paths give actionable instructions and consistent JSON help', () => {
   for (const [name, marker] of Object.entries({
     connect: /whoami/, 'create-work': /mv_song_v1/, state: /get-work/,

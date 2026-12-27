@@ -34,6 +34,16 @@ const guides = {
     recover: '文件、槽位或修订不符就停止；不要借用其他镜头的媒体或覆盖未知内容。',
     next: '回读当前 revision 与目标镜头；动作镜头的尾帧须和 motionType/action 配套。',
   },
+  'upload-audio': {
+    goal: '把本地音频直接写入主轨（voice）或背景音乐（bgm）',
+    before: '先取得真实 work ID、当前 revision 并核对目标与文件权利。保存候选请改用 upload-recording，试听后再用 adopt-recording --confirm；若目标音轨已有内容，须先取得用户明确同意。',
+    options: '--work-id 指定作品，--kind 只选 voice（配音/已有成曲主轨）或 bgm（背景音乐），--file 指向本地音频，--revision 传当前修订（省略时 CLI 会先读取当前 revision）。禁止传 --disposition 或 --type。',
+    example: '--work-id "$W" --kind voice --revision "$REV" --file ./master.wav',
+    effect: '直接写入并覆盖对应 voice 或 bgm 音轨并更新作品修订；不会加入录音候选，不执行 ASR 或生成任务。',
+    recover: '遇到 409 修订冲突、超时或结果不明时停止，禁止盲目重传；先用 get-work 回读当前 revision 与音轨状态再决定是否重新上传。',
+    next: '直写后用 get-work 核对对应的 audioMaster.voice 或 audioMaster.bgm、文件（fileId）与新 revision，时长以实际回执字段为准；list-recordings 仅读取 MV master/recordings（不能验证 BGM），仅候选流程使用 upload-recording → list-recordings → adopt-recording --confirm。',
+    cost: '本操作消耗 0 平台积分，不触发生成或扣费。',
+  },
   'generate-music': {
     goal: '选择背景音乐或平台新歌，并先确认费用',
     before: '先区分已有歌曲、背景音乐和新歌。已有成曲用 upload-audio --kind voice，已有候选用 upload-recording。',

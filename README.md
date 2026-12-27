@@ -101,9 +101,9 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `c7e7d5e` | Published install baseline | 72 |
-| Creator sync `e91cb68` | Previous baseline | 72 |
-| Creator sync `c0bffe6` | Earlier baseline | 70 |
+| Creator sync `e178822` | Published install baseline | 72 |
+| Creator sync `c7e7d5e` | Previous baseline | 72 |
+| Creator sync `e91cb68` | Earlier baseline | 72 |
 
 Use the quick start below with the published baseline. Before advising a user, run the installed `node "$SKILL_DIR/scripts/makucut.mjs" --help` and compare it with this table. A larger advertised command list is not permission to execute an unreviewed workflow.
 
