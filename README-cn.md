@@ -181,7 +181,7 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`makucut-collaborator` 直接在本仓库维护。`validate.sh` 运行现有 Creator Skill 的零依赖 Node 测试。
+`makucut-collaborator` 直接在本仓库维护。`validate.sh` 离线运行 `scripts/check-creator-baseline.mjs`、`scripts/test-creator-baseline.mjs` 及全部 `skills/makucut-creator/tests/*.test.mjs`（与 `.github/workflows/creator.yml` 同一门禁）。
 
 ## License
 

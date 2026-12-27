@@ -181,7 +181,7 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`makucut-collaborator` is maintained directly in this repository. `validate.sh` runs the existing Creator Skill's zero-dependency Node tests.
+`makucut-collaborator` is maintained directly in this repository. `validate.sh` runs `scripts/check-creator-baseline.mjs`, `scripts/test-creator-baseline.mjs`, and all `skills/makucut-creator/tests/*.test.mjs` offline (the same gate used by `.github/workflows/creator.yml`).
 
 ## License
 
