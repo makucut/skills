@@ -11,6 +11,8 @@ Use the creator’s chosen directing Skill or their own brief. Any visual style 
 
 > **Full docs:** Onboarding, registration, install, env vars (`MAKUCUT_TEST_*` vs `creator.env`, `DASHSCOPE_ENDPOINT`, `.zshrc`), detailed workflows (Mode A/B, local bridge, 9-unit edit, MV tables, recordings), billing FAQ, and troubleshooting live in **[references/guidebook.md](references/guidebook.md)**. Schemas, upload limits, `mv.direction`/`mv.music` mapping, and SRT rules live in **[references/work-format.md](references/work-format.md)**.
 
+For shot sound effects, follow [Schedule, verify and export SFX](references/shot-sfx.md). Preserve existing asset references. Report attachment and audible playback separately.
+
 ## 1. Workflow prerequisites and costs
 
 Confirm **free vs paid** and **local vs platform** before any metered step. Never infer prices from cards, memberships, or prior jobs.

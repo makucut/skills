@@ -3,12 +3,12 @@
  * Local/non-Cloud-Run lightweight 720p review MP4 exporter for Makucut.
  *
  * Reads a `video-pack.zip` (`render-manifest.json`, optional `subtitles.srt`,
- * shot images/clips, and voice/bgm audio) and renders a 720p H.264 + AAC
+ * shot images/clips, and voice/bgm/sfx audio) and renders a 720p H.264 + AAC
  * `faststart` MP4 with:
  *   - Diagonal + corner review watermark
  *   - Top shot badge & real-time timecode HUD
  *   - Optional bottom subtitle bar
- *   - Mixed voice/BGM audio
+ *   - Mixed voice/BGM/SFX audio
  *
  * Falls back cleanly to pure-Node PNG `overlay` + `concat` streams when the host
  * `ffmpeg` binary lacks `drawtext` / `libfreetype` (e.g. Homebrew minimal builds).
@@ -483,6 +483,7 @@ export function planReviewTimeline(manifest, srtText = '', options = {}) {
         endMs: shot.endMs,
         durationMs: Math.max(100, shot.endMs - shot.startMs),
         artifactPath: shot.artifactPath ?? null,
+        endFramePath: shot.endFramePath ?? null,
         mediaType: VIDEO_EXTS.has(ext) ? 'video' : 'image',
       };
     });
@@ -505,6 +506,8 @@ export function planReviewTimeline(manifest, srtText = '', options = {}) {
     cues,
     audioMix: {
       voicePath: audioMix.voicePath ?? null,
+      voiceOffsetMs: manifest.songClip?.startMs ?? 0,
+      soundEffects: Array.isArray(audioMix.soundEffects) ? audioMix.soundEffects : [],
       voiceSegments: Array.isArray(audioMix.voiceSegments) ? audioMix.voiceSegments : [],
       bgmPath: audioMix.bgmPath ?? null,
       bgmVolume: typeof audioMix.bgmVolume === 'number' ? audioMix.bgmVolume : 35,
@@ -867,6 +870,14 @@ export function buildAudioFilterGraph(audioInputs, totalDurationMs, audioMix) {
     const outLabel = `a${i}`;
     if (item.kind === 'voice') {
       chains.push(`[${item.inputIdx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${totalSec}[${outLabel}]`);
+    } else if (item.kind === 'sfx') {
+      const {startMs, durationMs, volume, fadeInMs = 0, fadeOutMs = 0} = item;
+      if (![startMs, durationMs, fadeInMs, fadeOutMs].every(v => Number.isSafeInteger(v) && v >= 0) ||
+          !durationMs || startMs + durationMs > totalDurationMs || fadeInMs + fadeOutMs > durationMs ||
+          !Number.isFinite(volume) || volume < 0 || volume > 1) throw Error('Invalid sound effect timing or volume');
+      const fadeIn = fadeInMs ? ',afade=t=in:d=' + fadeInMs / 1000 : '';
+      const fadeOut = fadeOutMs ? ',afade=t=out:st=' + (durationMs - fadeOutMs) / 1000 + ':d=' + fadeOutMs / 1000 : '';
+      chains.push(`[${item.inputIdx}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,atrim=duration=${durationMs / 1000},volume=${volume}${fadeIn}${fadeOut},adelay=${startMs}:all=1,apad,atrim=0:${totalSec}[${outLabel}]`);
     } else if (item.kind === 'bgm') {
       const vol = Math.max(0, Math.min(1, (audioMix.bgmVolume ?? 35) / 100)).toFixed(2);
       const fadeIn = audioMix.bgmFadeInMs > 0 ? `,afade=t=in:st=0:d=${(audioMix.bgmFadeInMs / 1000).toFixed(3)}` : '';
@@ -1006,6 +1017,15 @@ export async function renderReviewMp4FromPack({
         }
 
         const durSec = (shot.durationMs / 1000).toFixed(3);
+        const tail = !isVideo && shot.endFramePath;
+        const extra = [];
+        if (tail) {
+          const bytes = entries.get(tail);
+          if (!bytes) throw Error('Missing selected end frame for ' + shot.shotId);
+          const file = join(tempDir, 'end-' + shot.index + extname(tail));
+          await writeFile(file, bytes);
+          extra.push('-loop', '1', '-i', file);
+        }
         const normPath = join(tempDir, `shot-norm-${shot.index}.mp4`);
         const scalePad = `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},fps=${plan.fps},format=yuv420p`;
         const vf = isVideo
@@ -1020,10 +1040,13 @@ export async function renderReviewMp4FromPack({
           ...(isVideo ? [] : ['-loop', '1']),
           '-i',
           sourcePath,
+          ...extra,
           '-t',
           durSec,
-          '-vf',
-          vf,
+          ...(tail ? ['-filter_complex',
+            `[0:v]${scalePad},setsar=1,settb=AVTB[a];[1:v]${scalePad},setsar=1,settb=AVTB[b];` +
+            `[a][b]xfade=transition=fade:duration=${Math.min(1.2, shot.durationMs * .00015)}:offset=${shot.durationMs / 1500 - Math.min(.6, shot.durationMs * .000075)}`
+          ] : ['-vf', vf]),
           '-an',
           '-c:v',
           'libx264',
@@ -1176,6 +1199,7 @@ export async function renderReviewMp4FromPack({
 
       const voiceFile = await writeAudioEntry(plan.audioMix.voicePath, 'voice');
       if (voiceFile) {
+        if (plan.audioMix.voiceOffsetMs > 0) inputs.push('-ss', String(plan.audioMix.voiceOffsetMs / 1000));
         inputs.push('-i', voiceFile);
         audioInputs.push({ inputIdx: nextInputIdx, kind: 'voice' });
         nextInputIdx += 1;
@@ -1204,6 +1228,13 @@ export async function renderReviewMp4FromPack({
         nextInputIdx += 1;
       }
 
+      for (const cue of plan.audioMix.soundEffects) {
+        const effect = await writeAudioEntry(cue.path, 'sfx_' + nextInputIdx);
+        if (!effect) throw Error('Missing sound effect file in video pack');
+        if (cue.loop) inputs.push('-stream_loop', '-1');
+        inputs.push('-i', effect);
+        audioInputs.push({ ...cue, inputIdx: nextInputIdx++, kind: 'sfx' });
+      }
       const audioGraph = buildAudioFilterGraph(audioInputs, plan.totalDurationMs, plan.audioMix);
       if (audioGraph) {
         filterParts.push(audioGraph.filterComplex);

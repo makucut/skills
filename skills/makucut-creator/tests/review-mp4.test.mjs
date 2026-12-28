@@ -257,3 +257,16 @@ test('CLI export-review-mp4 --help and --pack --dry-run --force-overlay run offl
     await rm(tempDir, { recursive: true, force: true });
   }
 });
+
+test('preserves end frames and mixes timed effects on the render clock', () => {
+  const cue = { startMs:500, durationMs:1200, fadeInMs:200, fadeOutMs:200, volume:0.3, loop:true };
+  const plan = planReviewTimeline({schemaVersion:1, shots:[{startMs:0,endMs:3000,artifactPath:'a.png',endFramePath:'b.png'}],
+    audioMix:{soundEffects:[cue]}});
+  assert.equal(plan.shots[0].endFramePath,'b.png');
+  assert.deepEqual(plan.audioMix.soundEffects,[cue]);
+  const effect = {...cue, kind:'sfx', inputIdx:1};
+  const graph = buildAudioFilterGraph([{kind:'voice',inputIdx:0},effect],3000,plan.audioMix);
+  assert.match(graph.filterComplex,/volume=0.3,afade=t=in:d=0.2,afade=t=out:st=1:d=0.2,adelay=500/);
+  assert.match(graph.filterComplex,/amix=inputs=2/);
+  assert.throws(()=>buildAudioFilterGraph([{...effect,volume:2}],3000,{}),/Invalid sound/);
+});

@@ -168,3 +168,13 @@ Do not add arbitrary keys. Sidecar text is not saved by apply-table. Keep story 
 ## Verify the handoff
 
 Compare the original wording, the proposed fields and the re-export. Show any differences and check neighboring shots, timing and asset IDs. If an execution prompt is available, compare it separately. Otherwise mark it unverified. Count only re-exported fields as retained.
+
+### Check generation inputs before rendering an MV
+
+Set the work direction once. In the units table, set defaults in each row's `visual`, for example
+`{"framing":{"mode":"custom","text":"medium two-shot"},"depthOfField":{"mode":"custom","text":"shallow"},"lighting":{"mode":"custom","text":"candlelight"}}`.
+Use shot table `params` for exceptions. Use `{"mode":"inherit"}` to restore inheritance and `{"mode":"off"}` to suppress a default. Do not copy expanded display values back as overrides.
+
+For each asset, use `prompt` for making the reference image (e.g. "empty room, no people, landscape") and `description` for continuity (e.g. "close white wall behind the window, bamboo shadows, desk against left wall"). Bind only the desired scene in shot `assetIds`. A unit may contain day and night sets.
+
+With an active membership, run `reference-prompts --work-id WORK --unit-id UNIT --shot-id SHOT --stage firstFrame` and repeat for `lastFrame` and `motion` where applicable. Compare the same revision. Check `targets[].prompt`, `effectiveSettings`, ordered `references` and `referencePolicy`. Open thumbnails only with authorized same-site access. Over-limit image requests are rejected. Video routes may omit the end frame. This read does not invoke a model. Recheck after edits or uploads. A manual generation override replaces the default prompt.
