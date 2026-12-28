@@ -14,6 +14,8 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 - **Agent / API** — after Studio authorization, use the CLI and Agent API to edit drafts. Return to Studio for playback and unresolved charges. See the [guidance standard](AGENTS.md).
 - **Format** — watch-mode linear short videos: music videos, character narration, and hook videos.
 
+[Schedule shot sound effects and export paired frames](skills/makucut-creator/references/shot-sfx.md)
+
 ## What Makucut is and is not
 
 | Makucut handles | Makucut does not handle |
@@ -106,7 +108,7 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `c92f094` | Published install baseline | 76 |
+| Creator sync `6caed64` | Published install baseline | 76 |
 | Creator sync `f60966e` | Previous baseline | 72 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
