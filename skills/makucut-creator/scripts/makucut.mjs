@@ -85,7 +85,7 @@ Mode A — Direct Upload & Editing (0 Credits):
   adopt-recording --work-id <id> --candidate-id <id> --file-id <id> --revision <n> --idempotency-key <key> --confirm (instrumental clears subtitles)
   upload-audio --work-id <id> --kind voice|bgm --file <path> [--revision <n>]
   download-media --work-id <id> --file <id|name> --out <path>
-  export-video-pack --work-id <id> [--revision <n>] [--json '{}']
+  export-video-pack --work-id <id> [--revision <n>] [--json '{}'] [--out <video-pack.zip>]
   export-review-mp4 (--pack <video-pack.zip> | --work-id <id>) --out <review.mp4> [--watermark <text>] [--no-subtitles] [--fps <n>] [--dry-run]
   submit-candidate --work-id <id> --revision <n> [--json '{}']
   update-sharing --work-id <id> [--visibility h5_only|public_materials|code_materials] [--allow-download] [--consent-confirmed] [--access-code <code>] [--json '{}']
@@ -978,7 +978,17 @@ async function main() {
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const revision = parseRevision(flags, false);
       const payload = await readJsonPayload(flags, false);
+      const out = flags.out === undefined ? null : requireFlag(flags, 'out');
       result = await client.exportVideoPack(workId, revision, payload);
+      if (out) {
+        const jobId = result?.job?.id;
+        if (!jobId) throw Error('Missing video pack job ID');
+        const done = await client.waitJob(jobId);
+        if (done?.job?.status !== 'succeeded') throw Error('Check video pack job ' + jobId);
+        const bytes = await client.downloadVideoPack(workId, jobId);
+        await writeFile(out, bytes, {flag:'wx',mode:0o600});
+        result = {...done, outputPath:out, byteSize:bytes.length};
+      }
       break;
     }
     case 'export-review-mp4': {

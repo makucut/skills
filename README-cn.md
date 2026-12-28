@@ -14,6 +14,8 @@
 - **Agent / API**：首次在 Studio 授权后，可通过 CLI 和 Agent API 编辑草稿。播放预演、核对待确认费用时回到 Studio。详见 [Agent 指引规范](AGENTS.md)。
 - **作品形态**：当前只做 `WATCH` 线性短视频，包括音乐 MV、角色讲述与钩子短片。
 
+[逐镜编排音效、打包首尾帧与本地渲染审片](skills/makucut-creator/references/shot-sfx.md)
+
 ## Makucut 做什么、不做什么
 
 | Makucut 负责 | Makucut 不负责 |
@@ -106,7 +108,7 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `c92f094` | 已发布安装基线 | 76 |
+| Creator sync `6caed64` | 已发布安装基线 | 76 |
 | Creator sync `f60966e` | 上一版基线 | 72 |
 | Creator sync `e178822` | 更早基线 | 72 |
 

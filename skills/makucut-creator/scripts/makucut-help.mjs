@@ -350,7 +350,7 @@ const edits = {
   'patch-work': '修改作品字段（mvOutline、confirmTiming、clearStaleStages:["storyboard"] 等；勿传 treatment.sections）', 'delete-work': '删除作品，先确认目标并备份',
   'create-unit': '新增制作单元', 'patch-unit': '编辑制作单元', 'upsert-unit': '按 ID 更新或新增制作单元',
   'delete-unit': '删除制作单元', 'reorder-units': '调整制作单元顺序', 'set-recipe': '设置单元配方（旧路径，建议改用 patch-unit 或 apply-table）',
-  'create-shot': '新增镜头（单镜默认 <= 10000ms / 10s）', 'patch-shot': '编辑镜头（单镜 <= 10s）', 'upsert-shot': '按 ID 更新或新增镜头（单镜 <= 10s）',
+  'create-shot': '新增镜头（单镜默认 <= 10000ms / 10s）', 'patch-shot': '编辑镜头。soundEffects 数组按镜头起点编排音效（assetId、startMs、durationMs、volume 0–1、fadeInMs、fadeOutMs、loop），整组替换，[] 清空。', 'upsert-shot': '按 ID 更新或新增镜头（单镜 <= 10s）',
   'delete-shot': '删除镜头', 'reorder-shots': '调整镜头顺序', 'upload-shot': '上传镜头媒体',
   'create-asset': '创建素材卡', 'upload-asset': '上传素材文件',
   'upload-audio': '直接写入主轨或配乐（MV V5 已有歌曲请使用 --kind voice 槽）。保存候选请用 upload-recording',
@@ -371,7 +371,7 @@ const workflows = {
   'complete-shots': '补全镜头表并检查差异',
   'generate-shots': '提交分镜或镜帧任务',
   'render-shot-frames': '生成选定镜帧，先核对范围；--execution-mode local-worker 建议加 --no-wait，再用 Worker run --once --work-id <id> --job-id <job> 定向领取后 wait-job/get-work',
-  'export-video-pack': '导出制作包', 'deliver-work': '准备交付，先确认是否提交候选',
+  'export-video-pack': '导出制作包。--out <video-pack.zip> 等待并下载，includeRawAudio 为 true 时含音效时间表。', 'deliver-work': '准备交付，先确认是否提交候选',
   'create-checkout': '创建支付链接，支付须由用户本人完成',
 };
 
