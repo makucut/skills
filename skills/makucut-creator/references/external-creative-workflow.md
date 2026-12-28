@@ -1,6 +1,6 @@
 # External director → editable MV tables v1
 
-Start with an authorized, disposable MV draft with a master track, confirmed timing, a unit, known asset bindings and complete shots. Use an empty private folder. Do not send private material to another service. An external Skill can supply text locally. No plugin installation, generation, shot completion or spending is required. This experiment covers one existing unit and no deletions.
+Accept the selected brief from any directing Skill or a human author. Map it to the existing format without adding a default aesthetic. For a new MV, follow [work setup](work-format.md) first. This edit path assumes an authorized MV draft with a master track, confirmed timing, a unit and shots. For empty shot tables see [the guidebook](guidebook.md). Keep exports private and never pass credentials to a director. No generation is required for this edit.
 
 ## 1. Capture a baseline
 
@@ -27,7 +27,7 @@ If the owner already supplied one complete current shots export, copy it to shot
 
 ## 2. Fill the [handoff template](external-creative-template.md)
 
-Keep A untouched. Prepare B from the same export. For a first edit, find one action shot by stable ID and change only data.shots[i].framePrompts.action in shots.json. Keep every row, order, unitId, absolute times, assetIds and version fields. Keep deleteIds empty. Do not replace missing choices with guesses. Never use the example IDs on a site.
+Keep the export unchanged. Map only approved changes in a copy. For example, to edit one action prompt, find one action shot by stable ID and change only data.shots[i].framePrompts.action in shots.json. Keep every row, order, unitId, absolute times, assetIds and version fields. Keep deleteIds empty. Do not replace missing choices with guesses. Never use the example IDs on a site.
 
 For alternatives, make a separate copy per candidate. Preflight each changed document against that same baseline. Return unchanged layers without submitting them.
 

@@ -119,6 +119,12 @@ node "$cli" adopt-recording --work-id "$W" --revision "$REVIEWED_REV" --candidat
 - Compare a card without writes: `compare-card --work-id "$W" --scope work|unit|shot --card-id "$CARD" --version "$VERSION" --select summary`.
 - For empty shot tables, `complete-shots --unit-id "$U" --json-file rows.json` previews candidate rows; `preflight-table` → `apply-table` persists reviewed diffs.
 
+#### Personal director presets
+
+1. For a one-off choice, use the supported custom values at the intended scope. A saved card is optional. Check the live catalog for each field, level, ID and version. A work-level director preset and a shot camera value are different.
+2. To reuse a combination, open the MV direction panel in Studio. Select only the requested cards or enter custom values. Review the work changes with the creator before applying. Once the direction is saved, choose **保存为导演风格预设** (save as director style preset), check the included fields, name it and save. Reopen the personal library to verify it. If the library is unavailable, keep the choices in the work and report that no reusable card was created.
+3. When reusing a preset, review its values and any manual overrides before applying. Verify the resulting work with `get-work`. The CLI lists catalog options and compares supported cards. Use Studio for creating personal presets.
+
 ### 5f. External generation → upload back to shots and audio tracks
 
 When a generation step or node is unavailable, unsupported, or declined on-platform, guide the creator to generate the file with their own **authorized external tool** (local or BYOK outside Makucut) and upload it back to the exact existing target (0 platform credits). Do **not** promise arbitrary node injection or completing an in-flight generation job by uploading a file.
