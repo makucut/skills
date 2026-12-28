@@ -80,6 +80,7 @@ node "${SKILL_DIR}/scripts/makucut.mjs" whoami
 5. **MV shots:** keep each shot `<= 10000` ms (`10s`); if `storyboardReviewRequired` is set, review shots and clear via `patch-work --json '{"clearStaleStages":["storyboard"]}'`.
 6. **Do not over-promise:** never claim membership is on sale or includes consumable credits, and never claim Makucut renders or hosts the final video.
 
+- **Mix video shots and moving stills:** [Upload, check duration, preview and include selected clips in H5](references/guidebook.md#mixed-mv-playback). Keep first frames, prepare silent footage and ask the author before sharing.
 - **Missing node / external generation upload:** when a capability or slot is not generated on-platform, guide the user to generate the file with their own authorized external tool and upload it to the exact existing target (`upload-shot`, `upload-audio`, or `upload-recording` → explicit `adopt-recording --confirm`). Fetch real IDs and `revision` first, get consent before overwriting existing media, read back target-specific fields after upload, and never promise arbitrary node binding or auto-completing generation jobs. See **[references/guidebook.md](references/guidebook.md#5f-external-generation--upload-back-to-shots-and-audio-tracks)**.
 
 For step-by-step Mode A, Mode B, Local Worker `needs_local_text` bridge, 9-unit edit, MV tables, recording candidates, and troubleshooting, read **[references/guidebook.md](references/guidebook.md)**.
