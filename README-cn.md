@@ -62,6 +62,8 @@ Creator 工作流的 `auto` 不会自动切换到平台扣费。本机失败或�
 
 选你喜欢的导演 Skill，或直接写下自己的分镜。Makucut 不限定创作风格。让 Agent 按[交接模板](skills/makucut-creator/references/external-creative-template.md)整理导演稿，预检并确认后导入工作台，继续编辑和审片。
 
+[个人模式卡](skills/makucut-creator/references/guidebook.md#personal-director-presets)可以只保存一个维度。复用组合卡时，用 `apply-preset --field color` 只借色彩，先看预览再确认。
+
 - [`makucut-creator`](skills/makucut-creator/SKILL.md) 负责格式映射、校验、写入、回读和素材交付。可单独使用。
 - [`makucut-director`](skills/makucut-director/SKILL.md) 是可选的官方创意指南，按需组合现有模式卡、设计分镜与运镜。使用其他导演 Skill 时无需安装。
 - `makucut-collaborator` 帮助外部协作者了解仓库、私有仓申请、测试站、任务认领和 API 评论边界。
@@ -104,8 +106,8 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `73dc8e4` | 已发布安装基线 | 72 |
-| Creator sync `4e85326` | 上一版基线 | 72 |
+| Creator sync `c92f094` | 已发布安装基线 | 76 |
+| Creator sync `f60966e` | 上一版基线 | 72 |
 | Creator sync `e178822` | 更早基线 | 72 |
 
 下方快速开始只适用于已发布基线。指导用户前，先运行已安装的 `node "$SKILL_DIR/scripts/makucut.mjs" --help`，并与上表比对。更大的公开命令列表不代表可以执行未经复核的工作流。

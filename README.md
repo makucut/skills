@@ -62,6 +62,8 @@ This repository contains public Agent Skills and their supporting scripts. It do
 
 Use your favorite directing Skill or write your own storyboard. Makucut supports any creative style. Ask your agent to map the brief to the [handoff template](skills/makucut-creator/references/external-creative-template.md), run preflight and import the approved changes into Studio for editing and review.
 
+[Personal presets](skills/makucut-creator/references/guidebook.md#personal-director-presets) can hold one dimension. Use `apply-preset --field color` to borrow only the palette from a combination. Preview before confirming.
+
 - [`makucut-creator`](skills/makucut-creator/SKILL.md) handles mapping, validation, saving, readback and media handoff. It works on its own.
 - [`makucut-director`](skills/makucut-director/SKILL.md) offers optional official guidance on combining cards, storyboarding and camera motion. Skip it when using your own director.
 - `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, task claims, and API comments.
@@ -104,8 +106,8 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `73dc8e4` | Published install baseline | 72 |
-| Creator sync `4e85326` | Previous baseline | 72 |
+| Creator sync `c92f094` | Published install baseline | 76 |
+| Creator sync `f60966e` | Previous baseline | 72 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
 Use the quick start below with the published baseline. Before advising a user, run the installed `node "$SKILL_DIR/scripts/makucut.mjs" --help` and compare it with this table. A larger advertised command list is not permission to execute an unreviewed workflow.
