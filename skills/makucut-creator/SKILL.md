@@ -11,6 +11,8 @@ Use the creator’s chosen directing Skill or their own brief. Any visual style 
 
 > **Full docs:** Onboarding, registration, install, env vars (`MAKUCUT_TEST_*` vs `creator.env`, `DASHSCOPE_ENDPOINT`, `.zshrc`), detailed workflows (Mode A/B, local bridge, 9-unit edit, MV tables, recordings), billing FAQ, and troubleshooting live in **[references/guidebook.md](references/guidebook.md)**. Schemas, upload limits, `mv.direction`/`mv.music` mapping, and SRT rules live in **[references/work-format.md](references/work-format.md)**.
 
+For [MV subtitle typography, position and timed effects](references/subtitle-style.md), use patch-work with subtitleStyle. Keep visibility, text and timing independent. Verify Studio, H5 and export separately.
+
 For public [creative credits and scoped token reports](references/creative-credits.md), confirm attribution before writing. Use get-work and patch-work with credits. Never infer names or token totals.
 
 For shot sound effects, follow [Schedule, verify and export SFX](references/shot-sfx.md). Preserve existing asset references. Report attachment and audible playback separately.
