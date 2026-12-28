@@ -60,7 +60,10 @@ Creator 工作流的 `auto` 不会自动切换到平台扣费。本机失败或�
 
 本仓库包含公开的 Agent Skill 与配套脚本，不包含 Makucut 产品源码。
 
-- `makucut-creator` 让 AI Agent 通过 Makucut Agent API 创建作品、上传素材、生成分镜、配音与字幕，并提交 H5 预演候选。
+选你喜欢的导演 Skill，或直接写下自己的分镜。Makucut 不限定创作风格。让 Agent 按[交接模板](skills/makucut-creator/references/external-creative-template.md)整理导演稿，预检并确认后导入工作台，继续编辑和审片。
+
+- [`makucut-creator`](skills/makucut-creator/SKILL.md) 负责格式映射、校验、写入、回读和素材交付。可单独使用。
+- [`makucut-director`](skills/makucut-director/SKILL.md) 是可选的官方创意指南，按需组合现有模式卡、设计分镜与运镜。使用其他导演 Skill 时无需安装。
 - `makucut-collaborator` 帮助外部协作者了解仓库、私有仓申请、测试站、任务认领和 API 评论边界。
 
 Makucut 仍在开发中。外部协作者可以在任务 API 中评论已认领任务的协作进展，而 bug、文档遗漏、改进建议和正式结论应提交到对应项目的 GitHub Issue。Skill 本身的反馈请提交到 `makucut/skills` Issue。各项目更详细的架构、测试和发布说明以项目内的 `README.md` 为准。
@@ -79,7 +82,7 @@ Claude Code 2.1.275 及以上可直接从 marketplace 安装插件：
 /plugin install makucut --marketplace makucut/skills
 ```
 
-按提示选择 `makucut-creator`、`makucut-collaborator` 或需要的其他 Skill，并选择目标 Agent。常用的非交互写法：
+按提示选择 `makucut-creator`、`makucut-director`、`makucut-collaborator` 或需要的其他 Skill，并选择目标 Agent。常用的非交互写法：
 
 ```bash
 # 安装 Creator 到当前项目，指定 OpenCode
@@ -101,7 +104,7 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `f60966e` | 已发布安装基线 | 72 |
+| Creator sync `73dc8e4` | 已发布安装基线 | 72 |
 | Creator sync `4e85326` | 上一版基线 | 72 |
 | Creator sync `e178822` | 更早基线 | 72 |
 
@@ -181,7 +184,7 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`makucut-collaborator` 直接在本仓库维护。`validate.sh` 离线运行 `scripts/check-creator-baseline.mjs`、`scripts/test-creator-baseline.mjs` 及全部 `skills/makucut-creator/tests/*.test.mjs`（与 `.github/workflows/creator.yml` 同一门禁）。
+`makucut-director` 和 `makucut-collaborator` 直接在本仓库维护。`validate.sh` 离线运行 `scripts/check-creator-baseline.mjs`、`scripts/test-creator-baseline.mjs` 及全部 `skills/makucut-creator/tests/*.test.mjs`（与 `.github/workflows/creator.yml` 同一门禁）。
 
 ## License
 

@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `f60966e`, Node.js 22+. Check the installed
+Baseline: Creator sync `73dc8e4`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -24,10 +24,10 @@ Use the following labels in both languages.
 - **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
-## Maintainer baseline (2026-12-27)
+## Maintainer baseline (2026-12-28)
 
-Creator sync `f60966e` replaces tree `17d5c6aed592a2116535847f9b265c1cafe93752`
-with `625188f2644500806cf2bb294f6555e9519743a5`.
+Creator sync `73dc8e4` replaces tree `625188f2644500806cf2bb294f6555e9519743a5`
+with `6101e31c020f3daec600edbd376bf248f924b7c5`.
 All 26 files match the reviewed release snapshot. Keep the source composition
 and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.

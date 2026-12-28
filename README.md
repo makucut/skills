@@ -60,7 +60,10 @@ In Creator workflows, `auto` never switches to platform billing. If local execut
 
 This repository contains public Agent Skills and their supporting scripts. It does **not** contain Makucut product source code.
 
-- `makucut-creator` lets an AI agent create works, upload assets, generate shots, voice, and subtitles through the Makucut Agent API, and submit H5 preview candidates.
+Use your favorite directing Skill or write your own storyboard. Makucut supports any creative style. Ask your agent to map the brief to the [handoff template](skills/makucut-creator/references/external-creative-template.md), run preflight and import the approved changes into Studio for editing and review.
+
+- [`makucut-creator`](skills/makucut-creator/SKILL.md) handles mapping, validation, saving, readback and media handoff. It works on its own.
+- [`makucut-director`](skills/makucut-director/SKILL.md) offers optional official guidance on combining cards, storyboarding and camera motion. Skip it when using your own director.
 - `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, task claims, and API comments.
 
 Makucut is still under active development. External collaborators may use task API comments for progress on claimed work. Bugs, documentation gaps, improvement proposals, and formal outcomes belong in the owning project's GitHub Issues. Send feedback about this Skill to `makucut/skills` Issues. Each project's `README.md` is the detailed source for its architecture, tests, and release process.
@@ -79,7 +82,7 @@ For Claude Code 2.1.275 and later, install the plugin directly from the marketpl
 /plugin install makucut --marketplace makucut/skills
 ```
 
-Select `makucut-creator`, `makucut-collaborator`, or another required Skill and the target agent. Non-interactive examples:
+Select `makucut-creator`, `makucut-director`, `makucut-collaborator`, or another required Skill and the target agent. Non-interactive examples:
 
 ```bash
 # Install Creator for the current project and OpenCode
@@ -101,7 +104,7 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `f60966e` | Published install baseline | 72 |
+| Creator sync `73dc8e4` | Published install baseline | 72 |
 | Creator sync `4e85326` | Previous baseline | 72 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
@@ -181,7 +184,7 @@ git commit -m "chore: sync makucut-creator skill"
 git push
 ```
 
-`makucut-collaborator` is maintained directly in this repository. `validate.sh` runs `scripts/check-creator-baseline.mjs`, `scripts/test-creator-baseline.mjs`, and all `skills/makucut-creator/tests/*.test.mjs` offline (the same gate used by `.github/workflows/creator.yml`).
+`makucut-director` and `makucut-collaborator` are maintained directly in this repository. `validate.sh` runs `scripts/check-creator-baseline.mjs`, `scripts/test-creator-baseline.mjs`, and all `skills/makucut-creator/tests/*.test.mjs` offline (the same gate used by `.github/workflows/creator.yml`).
 
 ## License
 
