@@ -240,3 +240,15 @@ node "$cli" adopt-recording --work-id "$W" --candidate-id "$TAKE" --file-id "$FI
 | `pending_reconcile` | Stop immediately. Do **not** resubmit. Report `jobId` so the user clicks "Check status" in Studio → Recent Jobs. |
 | `413` on audio upload | Keep the draft, check `list-recordings` first, report `.error.httpStatus` and optional `traceId`. Do not auto-retry or compress without consent. |
 | `DASHSCOPE_BASE_URL` ignored | Set `DASHSCOPE_ENDPOINT` in the launch shell (Local Worker does not read `.zshrc`). |
+
+## Mixed MV playback
+
+1. Read the latest work. Pick an unfrozen shot with a selected first frame and note its unit ID, shot ID, revision and exact length in milliseconds (`endMs - startMs`). Keep the image pair and camera settings for fallback. If `productionMode` is explicitly `still`, get agreement to change that shot to `video` with valid frame prompts first. Do not rewrite the shot table just to attach footage.
+2. Prepare the finished shot externally. Use an inline-compatible MP4 (H.264, yuv420p, fast start) matching the work aspect ratio, at most 20 MiB. WebM is also accepted where the browser supports the codec. Trim to the cut, remove all audio and private metadata. The file must cover the whole shot. For a 5.20 s cut, an example local conversion is:
+   ```sh
+   ffmpeg -n -i source.mp4 -map 0:v:0 -t 5.20 -an -map_metadata -1 -c:v libx264 -pix_fmt yuv420p -movflags +faststart clip.mp4
+   node "$cli" upload-shot --work-id "$W" --unit-id "$U" --shot-id "$S" --revision "$REV" --slot videoClip --file ./clip.mp4
+   node "$cli" get-work --work-id "$W"
+   ```
+3. Confirm the returned file ID in both `videoClip` and `mv.selected` for that shot, the measured duration, and unchanged first/last images. Refresh the revision before each subsequent upload. Stop and read back on any uncertain result. In Studio preview, check the cut into and out of the video, pause and scrub. A selected long-enough video plays from its start, muted, until the shot ends. The master, effects and subtitles keep their timeline. Other shots retain image motion and any eligible end-frame dissolve. Short or unselected clips fall back to images. An unreadable video should be replaced with a browser-compatible file.
+4. Ask the author to explicitly include selected videos and desired end frames in Share work, then create the link or update the existing access settings. The whole approved file is accessible, including any original sound and unused footage. Muting is playback only. New or replaced video files require fresh inclusion. No need to revoke a link. Check the live H5 link. Only an authorized operator can activate a new wall snapshot. Existing snapshots do not change. Never publish or activate on the creator’s behalf without authorization.
