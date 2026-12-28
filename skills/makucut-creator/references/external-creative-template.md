@@ -115,7 +115,7 @@ Synthetic snapshots for offline practice only. All IDs and versions below are pl
         "params": {
           "camera": {
             "mode": "custom",
-            "text": "贴近玻璃缓慢下移"
+            "text": "pan_right"
           }
         },
         "framePrompts": {

@@ -63,3 +63,12 @@ test('client sends exactly the reviewed action edit, revision and digest (mock t
   assert.equal(requests[1].headers.get('If-Match'), '"' + original.expectedRevision + '"');
   assert.equal(requests[1].headers.get('Idempotency-Key'), 'example-key');
 });
+
+test('the camera example uses a supported English option', () => {
+  const guide = read('../references/external-creative-workflow.md');
+  const camera = docs[2].data.shots[1].params.camera;
+  assert.deepEqual(camera, { mode: 'custom', text: 'pan_right' });
+  assert.ok(guide.includes(JSON.stringify(camera)));
+  for (const key of ['static','zoom_in','zoom_out','pan_left','pan_right'])
+    assert.ok(guide.includes('| `' + key + '` |'));
+});

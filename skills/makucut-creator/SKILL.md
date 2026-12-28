@@ -76,4 +76,4 @@ node "${SKILL_DIR}/scripts/makucut.mjs" whoami
 
 For step-by-step Mode A, Mode B, Local Worker `needs_local_text` bridge, 9-unit edit, MV tables, recording candidates, and troubleshooting, read **[references/guidebook.md](references/guidebook.md)**.
 
-For an external director Skill or a hand-written MV storyboard, use the [external creative workflow](references/external-creative-workflow.md) and its [handoff template](references/external-creative-template.md). Keep the selected wording. Stop after preflight for human review.
+For an external director Skill or a hand-written MV storyboard, use the [external creative workflow](references/external-creative-workflow.md) and its [handoff template](references/external-creative-template.md). Keep the selected wording. For a new custom MV shot camera use only `static`, `zoom_in`, `zoom_out`, `pan_left` or `pan_right`. Stop after preflight for human review.

@@ -69,3 +69,25 @@ node "$CLI" export-table --work-id "$W" --scope shots --select document > readba
 Check receipt revision and idMap, then compare the **whole** returned document with the approved input allowing only that revision and mapped IDs. Verify shot text including all three frame fields, modes, cards, assets, timing and untouched rows. Check the editable shot in Studio separately. A first-frame prompt alone cannot prove motion survived. Stop on any loss. For another edit start from fresh exports in a new directory.
 
 For approved multi-layer work, repeat the same review cycle for outline → units → shots, one layer at a time. Re-export the next layer after each save, use real IDs from idMap and obtain a new digest and approval. Never transplant documents between works. Track unmapped text separately.
+
+## Optional camera motion for MV stills
+
+Use the existing shot table. No extra file is loaded by the player. To pan right, set only the target row's `params.camera` to this value, keeping all sibling fields and rows.
+
+```json
+{"mode":"custom","text":"pan_right"}
+```
+
+| Exact text | Camera |
+|---|---|
+| `static` | Hold the composition |
+| `zoom_in` | Move closer |
+| `zoom_out` | Pull back |
+| `pan_left` | Look left (image moves right) |
+| `pan_right` | Look right (image moves left) |
+
+Omit camera on a new shot if unset. On existing shots keep any unchanged camera, including a card or legacy description. For a new custom choice, text is required. Use a single lowercase English value, without spaces. Keep creative prose in visualNotes. An action marked singleFrame requires zoom_in. Camera motion is separate from framePrompts.motionType.
+
+Preflight the complete document. For example, `pan_rigth` on the second row should produce `canApply: false` and a motion issue at `/data/shots/1/params/camera/text`. Stop on any issue. Inspect media and review impact before approval. After saving, re-export and verify the exact camera. Do not edit live works for a playback test.
+
+On supported Studio and WATCH builds a still moves over its shot duration. A four-second pan reaches its midpoint at two seconds. Video takes priority in WATCH. Reduced motion keeps the picture still. Old sites may accept arbitrary text or play a different effect. Confirm site support before relying on the result. This does not render motion into an export.
