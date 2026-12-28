@@ -16,6 +16,8 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 
 [Schedule shot sound effects and export paired frames](skills/makucut-creator/references/shot-sfx.md)
 
+[Creative credits and scoped token counts](skills/makucut-creator/references/creative-credits.md)
+
 ## What Makucut is and is not
 
 | Makucut handles | Makucut does not handle |
@@ -108,7 +110,7 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `6caed64` | Published install baseline | 76 |
+| Creator sync `8f600e3` | Published install baseline | 76 |
 | Creator sync `f60966e` | Previous baseline | 72 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
