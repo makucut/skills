@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { renderReviewMp4FromPack } from './makucut-review-mp4.mjs';
 import { runSrt } from './makucut-srt.mjs';
+import { applyPreset, checkPreset } from './makucut-presets.mjs';
 import { compareCard } from './makucut-compare.mjs';
 import { commandHelp } from './makucut-help.mjs';
 import process from 'node:process';
@@ -39,6 +40,10 @@ Discovery & Account:
   preflight-srt --work-id <id> --file <input.srt>
   save-srt --work-id <id> --file <input.srt> --revision <n> --digest <sha256> --save-draft
   export-srt --work-id <id> --out <new.srt>
+  list-presets                                         GET /api/v1/me/presets
+  create-preset --json-file <preset> --idempotency-key <key>
+  update-preset --preset-id <id> --revision <preset-rev> --json-file <preset> --idempotency-key <key>
+  apply-preset --library personal|system --preset-id <id> --version <effect-version> --work-id <id> --revision <work-rev> [--field <dimension> | --shot-id <id>] [--replace-manual] [--confirm --idempotency-key <key> [--change-digest <digest>]]
   compare-card --work-id <id> --card-id <id> --version <n> --scope work|unit|shot [--unit-id <id>] [--shot-id <id>]
   mv-presets [--locale zh-CN|en]
   export-table --work-id <id> --scope outline|units|shots
@@ -58,7 +63,7 @@ Discovery & Account:
 
 Mode A — Direct Upload & Editing (0 Credits):
   create-work --json '{"title":"...","genre":"other","directorStyle":"other"}'
-  patch-work --work-id <id> --revision <n> --json '{}' PATCH /api/v1/works/:workId
+  patch-work --work-id <id> --revision <n> --json '{}' [--idempotency-key <key>] PATCH /api/v1/works/:workId
   delete-work --work-id <id>                           DELETE /api/v1/works/:workId
   create-unit --work-id <id> --revision <n> --json '{}'
   patch-unit --work-id <id> --unit-id <id> --revision <n> --json '{}'
@@ -651,6 +656,41 @@ async function main() {
           revision:parseRevision(flags,true),digest:requireFlag(flags,'digest'),saveDraft:flags['save-draft'],
         })});
       break;
+    case 'list-presets':
+      result = await client.listPresets();
+      break;
+    case 'create-preset':
+    case 'update-preset': {
+      const preset = checkPreset(await readJsonPayload(flags, true, parseTableJson));
+      const key = requireFlag(flags, 'idempotency-key');
+      result = command === 'create-preset'
+        ? await client.createPreset(preset, key)
+        : await client.updatePreset(requireFlag(flags, 'preset-id'), parseRevision(flags, true), preset, key);
+      break;
+    }
+    case 'apply-preset': {
+      const allowed = new Set(['library', 'preset-id', 'version', 'work-id', 'revision', 'field', 'shot-id',
+        'replace-manual', 'confirm', 'idempotency-key', 'change-digest', 'locale', 'base-url', 'config',
+        'basic-auth', 'output', 'quiet', 'select']);
+      for (const option of Object.keys(flags)) {
+        if (!allowed.has(option)) throw Error('Unknown apply-preset option: --' + option);
+      }
+      if (positionals.length) throw Error('Use named options for apply-preset.');
+      const version = Number(requireFlag(flags, 'version'));
+      if (!Number.isSafeInteger(version) || version < 1) throw Error('Expected a positive --version.');
+      for (const flag of ['confirm', 'replace-manual']) {
+        if (flag in flags && flags[flag] !== true) throw Error('Use --' + flag + ' without a value.');
+      }
+      result = await applyPreset(client, {
+        library: requireFlag(flags, 'library'), id: requireFlag(flags, 'preset-id'), version,
+        workId: requireFlag(flags, 'work-id'), revision: parseRevision(flags, true),
+        field: 'field' in flags ? requireFlag(flags, 'field') : undefined,
+        shotId: 'shot-id' in flags ? requireFlag(flags, 'shot-id') : undefined,
+        locale: flags.locale ?? 'zh-CN', confirm: flags.confirm === true, replace: flags['replace-manual'] === true,
+        key: flags.confirm ? requireFlag(flags, 'idempotency-key') : undefined, digest: flags['change-digest'],
+      });
+      break;
+    }
     case 'compare-card':
       result = await compareCard(client, flags);
       break;
@@ -765,7 +805,8 @@ async function main() {
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const revision = parseRevision(flags, true);
       const payload = await readJsonPayload(flags, true);
-      result = await client.patchWork(workId, revision, payload);
+      result = await client.patchWork(workId, revision, payload,
+        'idempotency-key' in flags ? requireFlag(flags, 'idempotency-key') : undefined);
       break;
     }
     case 'delete-work': {

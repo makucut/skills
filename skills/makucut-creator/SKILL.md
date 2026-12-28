@@ -40,6 +40,8 @@ node "${SKILL_DIR}/scripts/makucut.mjs" whoami
 | Command | Purpose |
 | --- | --- |
 | `connect` / `connection-status` | Save/verify `mc_dlg_*` privately in `~/.config/makucut/creator.env` |
+| `list-presets` / `create-preset` / `update-preset` | Inspect or save a [personal card](references/guidebook.md#personal-director-presets). Use a single dimension when only one was specified. |
+| `apply-preset` | Preview a work change, borrow one dimension with `--field color`, or target a camera at one shot. Confirm only after review. |
 | `mv-presets` / `compare-card` | Browse MV cards & run read-only impact comparison (0 credits) |
 | `create-work` / `get-work` / `patch-work` | Create/read/edit draft (`title`, `genre`, `directorStyle` required; set `"configConfirmed": true` before outline/units) |
 | `generate-ideas` / `generate-outline` | Generate ideas or refine outline |
