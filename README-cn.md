@@ -18,6 +18,8 @@
 
 [制作署名与分范围 Token 统计](skills/makucut-creator/references/creative-credits.md)
 
+[字幕字体、排版与进出场效果](skills/makucut-creator/references/subtitle-style.md)
+
 ## Makucut 做什么、不做什么
 
 | Makucut 负责 | Makucut 不负责 |
@@ -110,7 +112,7 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `8f600e3` | 已发布安装基线 | 76 |
+| Creator sync `a4c9a15` | 已发布安装基线 | 76 |
 | Creator sync `f60966e` | 上一版基线 | 72 |
 | Creator sync `e178822` | 更早基线 | 72 |
 

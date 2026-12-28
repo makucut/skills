@@ -18,6 +18,8 @@ Final 1080p/4K rendering, color grading, mixing, mastering, and publishing to Yo
 
 [Creative credits and scoped token counts](skills/makucut-creator/references/creative-credits.md)
 
+[MV caption typography, effects and export](skills/makucut-creator/references/subtitle-style.md)
+
 ## What Makucut is and is not
 
 | Makucut handles | Makucut does not handle |
@@ -110,7 +112,7 @@ Skills are installed into your agent's skill directory, for example `.agents/ski
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `8f600e3` | Published install baseline | 76 |
+| Creator sync `a4c9a15` | Published install baseline | 76 |
 | Creator sync `f60966e` | Previous baseline | 72 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 

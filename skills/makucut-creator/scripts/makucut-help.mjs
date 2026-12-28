@@ -347,7 +347,7 @@ const edits = {
   'create-preset': '创建个人预设。JSON 包含 name、description、cover（无封面填 null）和 config。核对回执中的实际名称与 ID。',
   'update-preset': '按卡片 revision 更新完整预设，不带 id、revision 或 effectVersion。不会自动重套到作品。',
   'apply-table': '应用已确认的整表差异，先运行 preflight-table',
-  'patch-work': '公开制作署名 credits 整组替换，含 contributors[{role,name,type}]、可选 production 和 effort{tokens,basis,scope}，null 清除。修改作品字段（mvOutline、confirmTiming、clearStaleStages:["storyboard"] 等；勿传 treatment.sections）', 'delete-work': '删除作品，先确认目标并备份',
+  'patch-work': '字幕 subtitleStyle 整组替换（fontFamily、fontSize、color、writingMode、position、enter、exit、units、cues），null 清样式。显示开关 audioMaster.subtitles.enabled。见 references/subtitle-style.md。公开制作署名 credits 整组替换，含 contributors[{role,name,type}]、可选 production 和 effort{tokens,basis,scope}，null 清除。修改作品字段（mvOutline、confirmTiming、clearStaleStages:["storyboard"] 等；勿传 treatment.sections）', 'delete-work': '删除作品，先确认目标并备份',
   'create-unit': '新增制作单元', 'patch-unit': '编辑制作单元', 'upsert-unit': '按 ID 更新或新增制作单元',
   'delete-unit': '删除制作单元', 'reorder-units': '调整制作单元顺序', 'set-recipe': '设置单元配方（旧路径，建议改用 patch-unit 或 apply-table）',
   'create-shot': '新增镜头（单镜默认 <= 10000ms / 10s）', 'patch-shot': '编辑镜头。soundEffects 数组按镜头起点编排音效（assetId、startMs、durationMs、volume 0–1、fadeInMs、fadeOutMs、loop），整组替换，[] 清空。', 'upsert-shot': '按 ID 更新或新增镜头（单镜 <= 10s）',
