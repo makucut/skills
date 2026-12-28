@@ -101,9 +101,9 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `e178822` | 已发布安装基线 | 72 |
-| Creator sync `c7e7d5e` | 上一版基线 | 72 |
-| Creator sync `e91cb68` | 更早基线 | 72 |
+| Creator sync `4e85326` | 已发布安装基线 | 72 |
+| Creator sync `e178822` | 上一版基线 | 72 |
+| Creator sync `c7e7d5e` | 更早基线 | 72 |
 
 下方快速开始只适用于已发布基线。指导用户前，先运行已安装的 `node "$SKILL_DIR/scripts/makucut.mjs" --help`，并与上表比对。更大的公开命令列表不代表可以执行未经复核的工作流。
 
