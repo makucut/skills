@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `f60966e`, Node.js 22+. Check the installed
+Baseline: Creator sync `c92f094`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -24,11 +24,11 @@ Use the following labels in both languages.
 - **Unavailable** includes platform and Local Worker video generation and professional engine mode.
   Existing clip upload is distinct. Do not promise membership sales or Worker access.
 
-## Maintainer baseline (2026-12-27)
+## Maintainer baseline (2026-12-28)
 
-Creator sync `f60966e` replaces tree `17d5c6aed592a2116535847f9b265c1cafe93752`
-with `625188f2644500806cf2bb294f6555e9519743a5`.
-All 26 files match the reviewed release snapshot. Keep the source composition
+Creator sync `c92f094` replaces tree `6101e31c020f3daec600edbd376bf248f924b7c5`
+with `3b2e8c1579e5d1a3a0a9e9064820d6a9c68a6497`.
+All 28 files match the reviewed release snapshot. Keep the source composition
 and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.
 The six MV table commands are client capabilities only. Stop unless the selected
@@ -90,12 +90,13 @@ BGM or omit the low-level gate. Stop new song generation on a mismatch.
 
 ## Guide one decision at a time
 
-Explain what the creator will see next and why. Offer a concrete default in
-plain language. Confirm the story and audience before writing, the visual plan
+Explain what the creator will see next and why. Explain the available choices in
+plain language. Leave creative preferences to the author. Confirm the story and audience before writing, the visual plan
 before generating media, and the revision before handing it off.
 
 | Goal and terms | CLI implemented | Screen, human decision and expected evidence |
 | --- | --- | --- |
+| Reuse a style | `list-presets`, `create-preset`, `update-preset`, `apply-preset` | Keep original notes separate. Review the intended scope and manual overrides. Verify the saved card and re-read the target after approval. |
 | Set up | `connect`, `manifest`, `whoami` | After access approval, the user signs in to Studio with X, opens Account & Credits → Agent Delegation, selects expiry, works and modes, then enters the token privately in the terminal. Public discovery does not prove identity. Stop on missing or mismatched identity. |
 | Resume a draft | `list-works`, `get-work`, `state` | Confirm the work ID and title. Read the current revision (edit version) and blockers. Never create a replacement on a failed read. |
 | Choose a direction | `generate-ideas`, `create-work`, `generate-outline`, `patch-work` | Offer story options, let the user choose, and retain the work ID. Fountain is a plain-text screenplay outline. Check the ending before splitting it. |
@@ -140,8 +141,8 @@ git diff --check
 (`MAKUCUT_LIVE_TESTS=0`). It runs `scripts/check-creator-baseline.mjs`,
 `scripts/test-creator-baseline.mjs`, and all `skills/makucut-creator/tests/*.test.mjs`.
 
-Expect 72 unique advertised commands matching dispatch, 3 shared README
-commands, 3 Creator and 10 format example names, and 29 guidance names.
+Expect 76 unique advertised commands matching dispatch, 3 shared README
+commands, 3 Creator and 10 format example names, and 33 guidance names.
 The check covers explicit CLI invocations and the guidance table and stops.
 Review flags, input semantics and bilingual policy wording separately.
 Expect zero test failures and no whitespace errors. Check links and compare both languages for the same decisions and stops.

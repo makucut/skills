@@ -377,6 +377,10 @@ export function createMakucutClient(options = {}) {
       `/api/v1/works/${enc(workId)}/local-worker-jobs/${enc(jobId)}`,
     ),
     getPresets: () => request('/api/v1/presets'),
+    listPresets: () => request('/api/v1/me/presets'),
+    createPreset: (body, idempotencyKey) => request('/api/v1/me/presets', { method: 'POST', body, idempotencyKey }),
+    updatePreset: (id, revision, preset, idempotencyKey) => request('/api/v1/me/presets/' + enc(id),
+      { method: 'PATCH', revision, body: { revision, preset }, idempotencyKey }),
     getMvPresets: (locale = 'zh-CN') => request('/api/v1/presets?pipelineId=mv_song_v1&locale=' + enc(locale)),
     exportTable: (id, scope) => request('/api/v1/works/' + enc(id) + '/tables/' + enc(scope)),
     preflightTable: (id, document) => request('/api/v1/works/' + enc(id) + '/tables/' + enc(document.scope) + '/preflight',
@@ -441,10 +445,11 @@ export function createMakucutClient(options = {}) {
 
     // --- Works CRUD (0 Credits) ---
     createWork: (payload) => request('/api/v1/works', { method: 'POST', body: payload }),
-    patchWork: (workId, revision, payload) =>
+    patchWork: (workId, revision, payload, idempotencyKey) =>
       request(`/api/v1/works/${enc(workId)}`, {
         method: 'PATCH',
         revision,
+        idempotencyKey: payload?.mvChange ? (idempotencyKey ?? true) : undefined,
         body: withRevision(payload, revision),
       }),
     deleteWork: (workId) =>

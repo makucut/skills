@@ -1,0 +1,89 @@
+// Map the existing MV V5 library to work changes or a single shot-table edit.
+const fields = ['look', 'color', 'lighting', 'composition'];
+const cameras = ['static', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right'];
+
+export function checkPreset(preset) {
+  const config = preset?.config;
+  if (typeof preset?.name !== 'string' || !preset.name.trim() || !config?.kind || typeof preset.description !== 'string' || !('cover' in preset))
+    throw Error('Provide name, description, cover and config for a complete preset.');
+  if (config.kind === 'camera' && config.value?.mode === 'custom' && !cameras.includes(config.value.text))
+    throw Error('Invalid camera motion. Choose one of: ' + cameras.join(', ') + '.');
+  return preset;
+}
+
+function mergeValues(values, current, manual) {
+  const merged = { ...values };
+  for (const field of manual) {
+    if (Object.hasOwn(current, field)) merged[field] = current[field];
+    else delete merged[field];
+  }
+  return merged;
+}
+
+function workChange(mv, config, source, replace) {
+  const { kind, values, value, field } = config;
+  if (kind === 'director' || fields.includes(kind)) {
+    const current = mv.direction ?? {
+      values: Object.fromEntries(fields.map(f => [f, { mode: 'off' }])), manual: [], source: null,
+    };
+    if (kind !== 'director') return { op: 'direction', direction: {
+      ...current, values: { ...current.values, [kind]: value }, manual: [...new Set([...current.manual, kind])],
+    } };
+    const manual = replace ? [] : current.manual;
+    return { op: 'direction', direction: { source, manual, values: mergeValues(values, current.values, manual) } };
+  }
+  const current = mv.music;
+  const single = kind === 'sound.song' || kind === 'sound.instrumental';
+  if (!single && kind !== 'song' && kind !== 'instrumental') throw Error('Unsupported preset kind.');
+  if (single) {
+    if (!current || kind !== 'sound.' + current.config.kind) throw Error('Apply a matching music combination first.');
+    return { op: 'music', music: {
+      ...current, manual: [...new Set([...current.manual, field])],
+      config: { ...current.config, values: { ...current.config.values, [field]: value } },
+    } };
+  }
+  if (current && current.config.kind !== kind && !replace)
+    throw Error('Different music kind. Review the change with --replace-manual before switching.');
+  const manual = replace ? [] : current?.manual ?? [];
+  return { op: 'music', music: { source, manual, notes: current?.notes ?? '',
+    config: { kind, values: mergeValues(values, current?.config.values ?? {}, manual) } } };
+}
+
+export async function applyPreset(client, opts) {
+  const { library, id, version, workId, revision, shotId, confirm, key, replace, locale } = opts;
+  if (!['personal', 'system'].includes(library)) throw Error('Use --library personal or system.');
+  const list = library === 'system' ? (await client.getMvPresets(locale)).systemPresets : (await client.listPresets()).items;
+  const card = list?.find(c => c.id === id && (library === 'system' ? c.version : c.effectVersion) === version);
+  if (!card) throw Error('Preset or effect version unavailable. Refresh the library.');
+  const source = { library, id, version };
+  let config = card.config;
+  if (opts.field) {
+    const { field } = opts;
+    if (!config.values || !Object.hasOwn(config.values, field) || field === 'title')
+      throw Error('Select an available visual or sound field from a combination.');
+    const value = config.values[field];
+    config = config.kind === 'director' ? { kind: field, value } : { kind: 'sound.' + config.kind, field, value };
+  }
+  if (config.kind === 'camera') {
+    if (!shotId || replace) throw Error('Camera requires --shot-id and no --replace-manual.');
+    const { document } = await client.exportTable(workId, 'shots');
+    if (document.workId !== workId || document.expectedRevision !== revision || document.data.deleteIds.length)
+      throw Error('Unexpected work, revision or deletions. Export the shots again.');
+    const row = document.data.shots.find(s => s.id === shotId);
+    if (!row) throw Error('Shot not found in this work.');
+    row.params = { ...row.params, camera: card.config.value };
+    const review = await client.preflightTable(workId, document);
+    if (!confirm) return { preview: true, source, workId, revision, shotId, review };
+    if (!review.canApply || review.issues.length || !review.diff.length || !review.changeDigest ||
+        review.changeDigest !== opts.digest) throw Error('Review the current camera diff and supply its --change-digest.');
+    return client.applyTable(workId, { document, changeDigest: review.changeDigest, confirmed: true, confirmedDeleteIds: [] }, key);
+  }
+  if (shotId || opts.digest) throw Error('Only camera presets target a shot.');
+  if (replace && !['director', 'song', 'instrumental'].includes(config.kind))
+    throw Error('--replace-manual is for combinations only.');
+  const { work } = await client.getWork(workId);
+  if (work.id !== workId || work.revision !== revision || !work.mv) throw Error('Refresh the target MV and its revision.');
+  const mvChange = workChange(work.mv, config, source, replace);
+  if (!confirm) return { preview: true, source, workId, revision, before: work.mv[mvChange.op] ?? null, mvChange };
+  return client.patchWork(workId, revision, { mvChange }, key);
+}

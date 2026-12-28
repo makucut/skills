@@ -1,13 +1,23 @@
 # Director handoff template
 
-Copy the following brief to the author. Supply authorized exports, not credentials.
+Use the same blank handoff for any director. The author may supply plain text. Creator handles the mapping. Share only authorized material. Never send credentials.
+
+| Input | Fill from the selected brief |
+|---|---|
+| Author or Skill and version, if known | |
+| Target work, unit or shot | |
+| Creator requirements and exact prompt text | |
+| Optional style, source, scope and overrides | |
+| Unmapped wording and reason | |
+
+Leave unspecified creative choices blank here. In exported JSON preserve unchanged fields, use only allowed values and request missing required inputs. Do not paste empty placeholders over a work. The files below are for the mapping step.
 
 > Return original.md, outline.json, units.json, shots.json and unmapped.md. Keep every selected line verbatim. Start each JSON from its full exported document. Preserve untouched layers and rows. Do not save, generate or delete. Record the actual method and version, or mark manual interpretation.
 
 ## original.md
 
 - Method and version, source, selected take and non-negotiable wording
-- Metaphor and turning point
+- Additional author notes, if supplied
 - Per unit and shot ID — exact visual text, subject continuity, lyric cue, timing, cut rationale, asset IDs
 
 ## Three JSON documents
@@ -155,11 +165,6 @@ Synthetic snapshots for offline practice only. All IDs and versions below are pl
 
 Do not add arbitrary keys. Sidecar text is not saved by apply-table. Keep story explanations out of image prompts.
 
-## comparison.md
+## Verify the handoff
 
-| Take | Method/version | First preflight and corrections | Native / sidecar / lost | Diff and affected IDs | Receipt and full readback | Studio edit | Choice and reason |
-|---|---|---|---|---|---|---|---|
-| A | Original | | | | | | |
-| B | External | | | | | | |
-
-Count only re-exported fields as retained. Mark untested steps explicitly.
+Compare the original wording, the proposed fields and the re-export. Show any differences and check neighboring shots, timing and asset IDs. If an execution prompt is available, compare it separately. Otherwise mark it unverified. Count only re-exported fields as retained.

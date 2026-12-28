@@ -127,6 +127,15 @@ const guides = {
     recover: '无字幕或时间不符时先用 get-work 核对当前主轨与定稿。',
     next: '对照音频逐行复核起止时间与间奏，导出不等于确认。',
   },
+  'apply-preset': {
+    goal: '预览或应用个人及系统预设。默认只读预览。',
+    before: '先用 list-presets 或 mv-presets 取得卡片，并用 get-work 核实作品版本。',
+    options: '个人卡用 effectVersion，系统组合卡用 version。--field color 只取色彩。组合默认保留手调，--replace-manual 覆盖。运镜需 --shot-id。',
+    example: '--library personal --preset-id "$P" --version 1 --work-id "$W" --revision "$REV"',
+    effect: '核对后追加 --confirm --idempotency-key <key> 写入。运镜还需 --change-digest <review.changeDigest>。',
+    recover: '冲突时重新预览。结果不明先回读，不要换键重试。',
+    next: 'get-work 核对生效设置与素材，运镜再导出 shots 复核。',
+  },
   'compare-card': {
     goal: '只读比较光影、色彩或大纲视觉模式',
     before: '需有目标音乐 MV 的读取权限，先从 mv-presets 取得卡片 ID 和版本。',
@@ -323,6 +332,7 @@ const guides = {
 };
 
 const actions = {
+  'list-presets': '列出个人预设。更新使用 revision，应用使用 effectVersion。系统组合卡见 mv-presets 的 systemPresets。',
   manifest: '读取站点契约与限制', whoami: '核对当前账号和积分', membership: '只读查询当前账号会员状态、计划与到期时间（GET /api/v1/membership/me）', 'download-media': '通过已鉴权代理下载作品媒体到本地（0 积分）', presets: '读取创作选项',
   'export-table': '导出指定范围的整表', 'estimate-shots': '查看指定单元的镜头估算',
   'list-works': '列出当前账号的作品', 'get-work': '读取指定作品与最新修订',
@@ -334,6 +344,8 @@ const actions = {
   'verify-work': '比对本地包和目标作品', 'export-work': '下载作品包到本地目录',
 };
 const edits = {
+  'create-preset': '创建个人预设。JSON 包含 name、description、cover（无封面填 null）和 config。核对回执中的实际名称与 ID。',
+  'update-preset': '按卡片 revision 更新完整预设，不带 id、revision 或 effectVersion。不会自动重套到作品。',
   'apply-table': '应用已确认的整表差异，先运行 preflight-table',
   'patch-work': '修改作品字段（mvOutline、confirmTiming、clearStaleStages:["storyboard"] 等；勿传 treatment.sections）', 'delete-work': '删除作品，先确认目标并备份',
   'create-unit': '新增制作单元', 'patch-unit': '编辑制作单元', 'upsert-unit': '按 ID 更新或新增制作单元',

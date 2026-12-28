@@ -72,3 +72,23 @@ test('the camera example uses a supported English option', () => {
   for (const key of ['static','zoom_in','zoom_out','pan_left','pan_right'])
     assert.ok(guide.includes('| `' + key + '` |'));
 });
+
+test('different directors can supply a single shot prompt without client style injection (mock transport)', async () => {
+  const original = docs[2];
+  for (const prompt of ['平涂剪纸，窗框只有一道蓝色轮廓。', 'Handheld documentary. Available light, no color grade.']) {
+    const proposed = structuredClone(original);
+    proposed.data.shots[1].framePrompts.startFrame = prompt;
+    const client = createMakucutClient({
+      baseUrl: 'https://example.invalid', token: 'synthetic',
+      fetchImpl: async (_url, init) => {
+        const { document } = JSON.parse(init.body);
+        const frame = document.data.shots[1].framePrompts;
+        assert.equal(frame.startFrame, prompt);
+        frame.startFrame = original.data.shots[1].framePrompts.startFrame;
+        assert.deepEqual(document, original);
+        return Response.json({ canApply: true });
+      },
+    });
+    assert.equal((await client.preflightTable(proposed.workId, proposed)).canApply, true);
+  }
+});

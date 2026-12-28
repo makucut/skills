@@ -119,6 +119,46 @@ node "$cli" adopt-recording --work-id "$W" --revision "$REVIEWED_REV" --candidat
 - Compare a card without writes: `compare-card --work-id "$W" --scope work|unit|shot --card-id "$CARD" --version "$VERSION" --select summary`.
 - For empty shot tables, `complete-shots --unit-id "$U" --json-file rows.json` previews candidate rows; `preflight-table` → `apply-table` persists reviewed diffs.
 
+#### Personal director presets
+
+1. For a one-off choice, use the supported custom values at the intended scope. A saved card is optional. Check the live catalog for each field, level, ID and version. A work-level director preset and a shot camera value are different.
+2. To reuse a combination, open the MV direction panel in Studio. Select only the requested cards or enter custom values. Review the work changes with the creator before applying. Once the direction is saved, choose **保存为导演风格预设** (save as director style preset), check the included fields, name it and save. Reopen the personal library to verify it. If the library is unavailable, keep the choices in the work and report that no reusable card was created.
+3. For CLI use, check the target account and work. Get personal cards with `list-presets` and system combinations from `mv-presets` → `systemPresets`. A catalog field ID belongs in a setting where supported. It is not a combination ID.
+
+Keep the original brief and source/version separately. Use `description` for approved notes only. It is not injected into prompts. Never copy private bindings or a cover from another project. For one dimension create a card like this, replacing the example with the creator's wording.
+
+```json
+{"name":"Palette A","description":"Source and approved notes","cover":null,"config":{"kind":"color","value":{"mode":"custom","text":"ink blue"}}}
+```
+
+- Single visual kinds are `look`, `color`, `lighting`, `composition` and `camera`. For camera use one supported [English motion](external-creative-workflow.md#optional-camera-motion-for-mv-stills). For a director combination, use `{"kind":"director","values":{...}}` with look, color, lighting and composition. Each setting is a custom value, a compatible card, or an explicit off. Never fill gaps with off or a guessed style. If only some dimensions were supplied, save separate single cards. Omit unchosen shot framing and camera.
+- For music use `{"kind":"song","values":{"title":"A","genre":"folk"}}` or `instrumental` without vocals. A sound card has `kind` of `sound.song` or `sound.instrumental`, a `field` such as rhythm, and a string `value`. Apply single sound fields to a matching music kind.
+- Examples below assume a connected Creator CLI. Use real IDs. Review each write first. Use different stable keys per distinct write. After unknown outcomes, read back before retrying. Default output is shown. With `--output json`, read the `data` envelope.
+
+```sh
+mc() { node "$SKILL_DIR/scripts/makucut.mjs" "$@"; }
+mc list-presets
+mc create-preset --json-file preset.json --idempotency-key "$CREATE_KEY"
+# To revise a personal card use its current revision and the four input fields only.
+mc update-preset --preset-id "$P" --revision "$CARD_REV" --json-file revised.json --idempotency-key "$UPDATE_KEY"
+```
+
+Re-list to verify name, ID, revision and effectVersion. A name collision may add a suffix. Edits to library cards do not silently update works. To save a copy, create a new preset. To transfer between works, use only selected settings, never a copied work document.
+
+```bash
+mc get-work --work-id "$W"
+# Borrow just color from a director combination. Keep these arguments unchanged after review.
+args=(--library personal --preset-id "$P" --version "$EFFECT" --work-id "$W" --revision "$WORK_REV" --field color)
+mc apply-preset "${args[@]}"
+# After the creator approves the displayed changes
+mc apply-preset "${args[@]}" --confirm --idempotency-key "$APPLY_KEY"
+mc get-work --work-id "$W"
+```
+
+Use the personal `effectVersion` or system `version` for --version. Omit --field for a single card or a whole combination. The default preserves manual edits in combinations. Review --replace-manual separately before overwriting them or switching music kind. A selected field becomes a manual override. Keep the preview and source snapshot outside the work for traceability. For camera use --shot-id instead of --field. Review all impacts and supply --change-digest from review.changeDigest at confirmation. Re-export shots and check prompt text, neighboring shots and media. For unit-specific edits use the units table. A preview describes settings, not final model text.
+
+For an approved manual edit, `patch-work` accepts `{"mvChange":{"op":"direction","direction":...}}` or the corresponding music operation. Start from the complete current direction or music and preserve unaffected fields. Mark edited dimensions in manual. Use the current work revision and a stable --idempotency-key. MV changes get an automatic key if omitted. Never retry an uncertain write with a fresh key. Keep the previous settings for a reviewed restore with a fresh work revision. An unavailable source version requires review, not silent substitution.
+
 ### 5f. External generation → upload back to shots and audio tracks
 
 When a generation step or node is unavailable, unsupported, or declined on-platform, guide the creator to generate the file with their own **authorized external tool** (local or BYOK outside Makucut) and upload it back to the exact existing target (0 platform credits). Do **not** promise arbitrary node injection or completing an in-flight generation job by uploading a file.

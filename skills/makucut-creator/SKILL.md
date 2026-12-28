@@ -1,20 +1,21 @@
 ---
 name: makucut-creator
-description: Create and edit the pre-render intermediate state of short-form videos on Makucut (码酷卡) headlessly via the Agent API. Use when the user asks to create a Makucut MV, narration, or hook; upload local storyboards, images, audio, or clips (0 credits); generate ideas, outlines, units, assets, shots, subtitles, and audio through the platform API; or export a video pack for external final rendering.
+description: Bring a storyboard from any directing Skill or a human author into Makucut Studio through the Agent API. Map, validate, save and verify editable work without choosing its style. Use when the user asks to create a Makucut MV, narration, or hook; upload local storyboards, images, audio, or clips (0 credits); generate ideas, outlines, units, assets, shots, subtitles, and audio through the platform API; or export a video pack for external final rendering.
 ---
 
 # Makucut Creator Skill
 
 Makucut is a **pre-render creative tool** (final 1080p/4K rendering and publishing happen outside Makucut).
 
+Use the creator’s chosen directing Skill or their own brief. Any visual style is welcome. Map the selected wording to the [MV handoff format](references/external-creative-template.md). Do not load a director, append house prompts, fill optional style choices or rewrite lyrics unless asked. Keep existing choices on edits. Flag missing required inputs and anything the format cannot represent.
+
 > **Full docs:** Onboarding, registration, install, env vars (`MAKUCUT_TEST_*` vs `creator.env`, `DASHSCOPE_ENDPOINT`, `.zshrc`), detailed workflows (Mode A/B, local bridge, 9-unit edit, MV tables, recordings), billing FAQ, and troubleshooting live in **[references/guidebook.md](references/guidebook.md)**. Schemas, upload limits, `mv.direction`/`mv.music` mapping, and SRT rules live in **[references/work-format.md](references/work-format.md)**.
 
-## 1. Default creation order & gates
+## 1. Workflow prerequisites and costs
 
 Confirm **free vs paid** and **local vs platform** before any metered step. Never infer prices from cards, memberships, or prior jobs.
 
-- **MV:** choose director & music style → refine lyrics & rhyme (text-only; no standalone lyric-optimization model endpoint exists) → emit a copy-paste prompt for **ACE Music / Suno** (text only, never auto-call) → song first (`upload-audio --kind voice` or candidate recording) → timing → shots & visuals.
-- **Creative video / narration:** storyboard & visuals first → voiceover / BGM after.
+- **MV:** use the approved master track (`upload-audio --kind voice` or an adopted recording), then confirm timing before placing shots. Preserve supplied lyrics and prompts. For a new work see [required fields](references/work-format.md). Use approved timing if already available.
 - **Timing step (plain-language gate):** before entering timing, explain in plain language that timing aligns each lyric/line to when it is actually sung or spoken. Do **not** guide creators to type timestamps manually; offer only two options:
   1. **Platform ASR auto-align** (`generate-subtitles --source voice`): **0 credits**, consumes cumulative **ASR quota** (`freeRemaining` / `paidRemaining` in `asr_quotas`).
   2. **Local DashScope ASR → upload SRT** (0 credits, 0 ASR quota): `preflight-srt` → `save-srt --save-draft` (see [references/work-format.md](references/work-format.md#2a-subtitles-and-alignment)).
@@ -22,8 +23,7 @@ Confirm **free vs paid** and **local vs platform** before any metered step. Neve
 ## 2. Style, custom dimensions, and Studio `{}` JSON editing
 
 - Run `node "${SKILL_DIR}/scripts/makucut.mjs" manifest` first (`GET /api/v1/agent/manifest`) and `mv-presets` to read live enums and descriptions. Unknown `genre` / `directorStyle` normalize to `"other"`.
-- **Recommended `directorStyle` entries:** neon film, hand-drawn warm light, cold wide-angle, documentary handheld, minimal poster, or live preset IDs from `mv-presets` (e.g. `西窗烛影` for rainy-night scenes).
-- **Recommended `musicIntent` entries:** `indie_rock`, `synthwave`, `acoustic_ballad`, `ambient_electronic`, `cinematic_orchestral`, or live options from `manifest`.
+- `create-work` requires `title`, `genre` and `directorStyle`. If no preset fits, use the agreed `other` classification and preserve the supplied wording. Required metadata does not authorize inventing a look. [Use or save a personal preset](references/guidebook.md#personal-director-presets).
 - **Custom dimensions:** creators may customize look, composition, lighting, color, genre, and music freely via `mv.direction` / `mv.music` (see [references/work-format.md](references/work-format.md#style-single-source-of-truth-mvdirection--mvmusic)).
 - **Direct JSON editing:** Studio also supports clicking `{}` to edit the work JSON directly.
 
@@ -40,6 +40,8 @@ node "${SKILL_DIR}/scripts/makucut.mjs" whoami
 | Command | Purpose |
 | --- | --- |
 | `connect` / `connection-status` | Save/verify `mc_dlg_*` privately in `~/.config/makucut/creator.env` |
+| `list-presets` / `create-preset` / `update-preset` | Inspect or save a [personal card](references/guidebook.md#personal-director-presets). Use a single dimension when only one was specified. |
+| `apply-preset` | Preview a work change, borrow one dimension with `--field color`, or target a camera at one shot. Confirm only after review. |
 | `mv-presets` / `compare-card` | Browse MV cards & run read-only impact comparison (0 credits) |
 | `create-work` / `get-work` / `patch-work` | Create/read/edit draft (`title`, `genre`, `directorStyle` required; set `"configConfirmed": true` before outline/units) |
 | `generate-ideas` / `generate-outline` | Generate ideas or refine outline |

@@ -26,7 +26,7 @@ test('overview and every listed command work without config, credentials, fetch 
   assert.match(stdout, /<command> --help/);
   const commands = new Set(Array.from(stdout.matchAll(/^  ([a-z][a-z0-9-]+)(?: |$)/gm), m => m[1]));
   commands.delete('node');
-  assert.equal(commands.size, 72);
+  assert.equal(commands.size, 76);
   assert.ok(commands.has('download-media'));
   for (const name of commands) {
     const page = help(name, '--help');
