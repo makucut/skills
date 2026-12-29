@@ -506,6 +506,23 @@ export function createMakucutClient(options = {}) {
         revision,
         body: withRevision(payload, revision),
       }),
+    setPoster: async (workId,aspect,{revision:rev,file,shotId,frame,clear})=>{
+      if(!['9:16','16:9'].includes(aspect) || [file,shotId,clear].filter(x=>x!==undefined).length!==1 ||
+        (shotId!==undefined ? typeof shotId!=='string'||!shotId||!['startFrame','endFrame'].includes(frame) : frame!==undefined) ||
+        (clear!==undefined && !['upload','shot'].includes(clear)) || (file!==undefined && (typeof file!=='string'||!file)))
+        throw new Error('Expected aspect 9:16 or 16:9 and exactly one poster source. See set-poster --help.');
+      const revision=await resolveRevision(workId,rev);
+      const path=`/api/v1/works/${enc(workId)}/poster`;
+      if(file){
+        const {blob,filename}=await readFileAsBlob(file);
+        const fd=new FormData();
+        fd.set('file',blob,filename);
+        fd.set('revision',String(revision));
+        fd.set('aspect',aspect);
+        return request(path+'/upload',{method:'POST',revision,formData:fd});
+      }
+      return request(path,{method:'POST',revision,body:{revision,aspect,...(clear?{clear}:{shotId,frame})}});
+    },
     uploadShotMedia: async (workId, unitId, shotId, filePath, opts = {}) => {
       const revision = await resolveRevision(workId, opts.revision);
       const { blob, filename } = await readFileAsBlob(filePath);
