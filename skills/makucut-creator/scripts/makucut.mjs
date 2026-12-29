@@ -806,6 +806,9 @@ async function main() {
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const revision = parseRevision(flags, true);
       const payload = await readJsonPayload(flags, true);
+      if (payload.publicSummary != null &&
+          (typeof payload.publicSummary !== 'string' || payload.publicSummary.trim().length > 300))
+        throw new Error('publicSummary must be plain text up to 300 characters or null.');
       result = await client.patchWork(workId, revision, payload,
         'idempotency-key' in flags ? requireFlag(flags, 'idempotency-key') : undefined);
       break;
