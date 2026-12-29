@@ -101,3 +101,13 @@ node "${SKILL_DIR}/scripts/makucut.mjs" patch-shot --work-id "$W" --unit-id "$U"
 Each aspect keeps its upload and shot binding independently. Still uploads (PNG, JPEG or WebP, ≤10 MiB, ≤4096 px per side) are centered and cropped to 1080×1920 or 1920×1080 WebP. Upload takes priority. Use `--clear upload` to reveal the bound frame or `--clear shot` to remove the binding. A bound startFrame or endFrame keeps its original proportions. Crop to the slot at presentation. Re-select after frame replacement. Hidden or unapproved frames are excluded from sharing. Check work.posters, then the public preview. The default coverUrl uses the work orientation, then the other poster, then the first visible start frame. The render manifest lists available posterPaths. A wall snapshot requires separate owner action to update.
 
 For image stories, set publicDescription (plain text ≤1000 characters, empty string clears) per shot. Never copy private notes or prompts automatically. GET /api/v1/works/{workId}/public returns work.coverUrl, optional work.posterUrls by aspect and manifestUrl. Use ?watch=live for current share. Resolve units[].shots[].display.startFramePath relative to the manifest URL, including for video shots. Render display.text when present. Null or missing means unavailable. Ignore videoPath, endFramePath and audio in image-only readers. Legacy manifests without display may use mediaPath only for mediaType=image. Never guess a URL.
+
+## Public work introduction
+
+Read the latest work, check the author's approval for public copy and verify the target OpenAPI supports publicSummary. Use plain text up to 300 characters (UTF-16 units). This is a work-level introduction, separate from each shot's publicDescription. Never infer it from private notes.
+
+```sh
+node "${SKILL_DIR}/scripts/makucut.mjs" patch-work --work-id "$W" --revision "$REV" --json '{"publicSummary":"一封从巴山寄到江南的信，写了满纸的雨。"}'
+```
+
+Read back the work and the live share (?watch=live). Omit the field to keep it or send null to clear it. A public refresh with equivalent access keeps the existing wall snapshot, including its original introduction and landscape poster. Only an administrator can promote a new snapshot. Preserve all intended frame and clip permissions when refreshing. Revoking, adding a passcode or withdrawing media permissions can hide an old release. Never change permissions or activate a release to test a description.

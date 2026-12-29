@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `260d28d`, Node.js 22+. Check the installed
+Baseline: Creator sync `91f6a7b`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -26,8 +26,8 @@ Use the following labels in both languages.
 
 ## Maintainer baseline (2026-12-28)
 
-Creator sync `260d28d` replaces tree `63748be08e16da1ae212b10495e9aa7c86515ced`
-with `ae9c5c5b7f2e3017f6b0c2a5ed0e52498b6cb3b8`.
+Creator sync `91f6a7b` replaces tree `ae9c5c5b7f2e3017f6b0c2a5ed0e52498b6cb3b8`
+with `018809db550b7b697e6ddabf764c3db1ae2ed56e`.
 All 31 files match the reviewed release snapshot. Keep the source composition
 and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.
@@ -142,7 +142,7 @@ git diff --check
 `scripts/test-creator-baseline.mjs`, and all `skills/makucut-creator/tests/*.test.mjs`.
 
 Expect 77 unique advertised commands matching dispatch, 3 shared README
-commands, 5 Creator and 10 format example names, and 33 guidance names.
+commands, 6 Creator and 10 format example names, and 33 guidance names.
 The check covers explicit CLI invocations and the guidance table and stops.
 Review flags, input semantics and bilingual policy wording separately.
 Expect zero test failures and no whitespace errors. Check links and compare both languages for the same decisions and stops.
