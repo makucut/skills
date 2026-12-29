@@ -26,7 +26,7 @@ test('overview and every listed command work without config, credentials, fetch 
   assert.match(stdout, /<command> --help/);
   const commands = new Set(Array.from(stdout.matchAll(/^  ([a-z][a-z0-9-]+)(?: |$)/gm), m => m[1]));
   commands.delete('node');
-  assert.equal(commands.size, 76);
+  assert.equal(commands.size, 77);
   assert.ok(commands.has('download-media'));
   for (const name of commands) {
     const page = help(name, '--help');
@@ -168,4 +168,12 @@ test('help documents ok vs connected/authenticated and needs_local_text bridge',
   assert.match(help('generate-outline', '--help').stdout, /needs_local_text.*basic-text.*--local-result-file/);
   assert.match(help('split-shots', '--help').stdout, /needs_local_text.*basic-text.*--local-result-file/);
   assert.match(help('render-shot-frames', '--help').stdout, /--no-wait.*run --once --work-id/);
+});
+
+test('poster source and aspect conflicts fail before HTTP',async()=>{
+  const {createMakucutClient}=await import('../scripts/makucut-client.mjs');
+  const client=createMakucutClient({token:'mc_dlg_fake',fetchImpl:()=>assert.fail('unexpected request')});
+  for(const opts of [{file:'pic',clear:'upload'},{shotId:'shot',frame:'videoClip'},{clear:'all'},{}])
+    await assert.rejects(client.setPoster('work','9:16',opts),/poster source/);
+  await assert.rejects(client.setPoster('work','1:1',{file:'pic'}),/poster source/);
 });

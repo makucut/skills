@@ -86,3 +86,18 @@ node "${SKILL_DIR}/scripts/makucut.mjs" whoami
 For step-by-step Mode A, Mode B, Local Worker `needs_local_text` bridge, 9-unit edit, MV tables, recording candidates, and troubleshooting, read **[references/guidebook.md](references/guidebook.md)**.
 
 For an external director Skill or a hand-written MV storyboard, use the [external creative workflow](references/external-creative-workflow.md) and its [handoff template](references/external-creative-template.md). Keep the selected wording. For a new custom MV shot camera use only `static`, `zoom_in`, `zoom_out`, `pan_left` or `pan_right`. Stop after preflight for human review.
+
+## MV posters and image stories
+
+Use only creator-approved public copy and images. Check installed `set-poster --help` and the target site's OpenAPI first. These writes update live sharing without changing the selected shot media or generating media. Confirm the work ID and read the new revision after **each** write. Treat these commands as separate examples.
+
+```sh
+node "${SKILL_DIR}/scripts/makucut.mjs" set-poster --work-id "$W" --aspect 9:16 --file ./portrait.jpg --revision "$REV"
+node "${SKILL_DIR}/scripts/makucut.mjs" set-poster --work-id "$W" --aspect 16:9 --shot-id "$S" --frame startFrame --revision "$REV"
+node "${SKILL_DIR}/scripts/makucut.mjs" set-poster --work-id "$W" --aspect 9:16 --clear upload --revision "$REV"
+node "${SKILL_DIR}/scripts/makucut.mjs" patch-shot --work-id "$W" --unit-id "$U" --shot-id "$S" --revision "$REV" --json '{"publicDescription":"夜雨落在窗外，他在灯下写信。"}'
+```
+
+Each aspect keeps its upload and shot binding independently. Still uploads (PNG, JPEG or WebP, ≤10 MiB, ≤4096 px per side) are centered and cropped to 1080×1920 or 1920×1080 WebP. Upload takes priority. Use `--clear upload` to reveal the bound frame or `--clear shot` to remove the binding. A bound startFrame or endFrame keeps its original proportions. Crop to the slot at presentation. Re-select after frame replacement. Hidden or unapproved frames are excluded from sharing. Check work.posters, then the public preview. The default coverUrl uses the work orientation, then the other poster, then the first visible start frame. The render manifest lists available posterPaths. A wall snapshot requires separate owner action to update.
+
+For image stories, set publicDescription (plain text ≤1000 characters, empty string clears) per shot. Never copy private notes or prompts automatically. GET /api/v1/works/{workId}/public returns work.coverUrl, optional work.posterUrls by aspect and manifestUrl. Use ?watch=live for current share. Resolve units[].shots[].display.startFramePath relative to the manifest URL, including for video shots. Render display.text when present. Null or missing means unavailable. Ignore videoPath, endFramePath and audio in image-only readers. Legacy manifests without display may use mediaPath only for mediaType=image. Never guess a URL.

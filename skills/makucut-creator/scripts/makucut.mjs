@@ -76,6 +76,7 @@ Mode A — Direct Upload & Editing (0 Credits):
   upsert-shot --work-id <id> --unit-id <id> [--shot-id <id>] --revision <n> --json '{}'
   delete-shot --work-id <id> --unit-id <id> --shot-id <id> --revision <n>
   reorder-shots --work-id <id> --unit-id <id> --revision <n> --json '{"shotIds":["<id>", "..."]}'
+  set-poster --work-id <id> --aspect 9:16|16:9 (--file <image> | --shot-id <id> --frame startFrame|endFrame | --clear upload|shot) [--revision <n>]
   upload-shot --work-id <id> --unit-id <id> --shot-id <id> --file <path> [--slot referenceFrame|endFrame|videoClip] [--revision <n>]
   create-asset --work-id <id> --revision <n> --json '{}'
   upload-asset --work-id <id> --asset-id <id> --file <path> [--role <role> | --view <view>] [--kind <kind>] [--revision <n>] [--replace-file-id <id>]
@@ -903,6 +904,14 @@ async function main() {
       const revision = parseRevision(flags, true);
       const payload = await readJsonPayload(flags, true);
       result = await client.reorderShots(workId, unitId, revision, payload);
+      break;
+    }
+    case 'set-poster': {
+      const workId = requireFlag(flags,'work-id',positionals[0]);
+      const aspect = requireFlag(flags,'aspect');
+      result = await client.setPoster(workId,aspect,{
+        revision:parseRevision(flags,false),file:flags.file,shotId:flags['shot-id'],frame:flags.frame,clear:flags.clear,
+      });
       break;
     }
     case 'upload-shot': {
