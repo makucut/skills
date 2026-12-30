@@ -6,15 +6,15 @@
 
 | 岗位 | 入口 | 本轮交付 |
 |---|---|---|
-| 总导演 | film-director | 用 [makucut-director](../../skills/makucut-director/SKILL.md) 给出两种揭晓时机，交制片人选择 |
-| 副导演 | performance-director | 独立设计一次迟疑和一次回望，说明表演节拍 |
-| 视听研究员 | film-analyst | 从获准观看的参考片中记录视线与切点，无参考时写待验证假设 |
-| 人声制作师 | vocal-producer | 标记是否需要人声。获邀写词时用 [makucut-lyricist](../../skills/makucut-lyricist/SKILL.md) 逐句选稿 |
-| 器乐编曲与混音师 | music-arranger | 设计留白、进入点与声部层次，列交给剪辑的分轨清单 |
-| 分镜与预演师 | storyboard-artist | 交六镜时间表，使用 [makucut-creator](../../skills/makucut-creator/SKILL.md) 检查预演输入 |
-| 视觉素材制作师 | visual-generation | 按镜号列素材、伞的颜色与手持方向，标出授权缺口 |
-| 剪辑与声音设计师 | film-editor | 排剪辑点、环境音与动作音，对照无声版 |
-| 视觉设计师 | visual-designer | 用已确认的主视觉排一张不剧透的封面草图 |
-| 独立创作评审 | creative-critic | 只读送审材料，指出最早看懂情节的一镜及理由 |
+| 总导演 | story-lead | 用 [makucut-director](../../skills/makucut-director/SKILL.md) 给出两种揭晓时机，交制片人选择 |
+| 副导演 | staging | 独立设计一次迟疑和一次回望，说明表演节拍 |
+| 视听研究员 | reference-desk | 从获准观看的参考片中记录视线与切点，无参考时写待验证假设 |
+| 人声制作师 | voice | 标记是否需要人声。获邀写词时用 [makucut-lyricist](../../skills/makucut-lyricist/SKILL.md) 逐句选稿 |
+| 器乐编曲与混音师 | score | 设计留白、进入点与声部层次，列交给剪辑的分轨清单 |
+| 分镜与预演师 | boards | 交六镜时间表，使用 [makucut-creator](../../skills/makucut-creator/SKILL.md) 检查预演输入 |
+| 视觉素材制作师 | assets | 按镜号列素材、伞的颜色与手持方向，标出授权缺口 |
+| 剪辑与声音设计师 | cut | 排剪辑点、环境音与动作音，对照无声版 |
+| 视觉设计师 | cover | 用已确认的主视觉排一张不剧透的封面草图 |
+| 独立创作评审 | audience | 只读送审材料，指出最早看懂情节的一镜及理由 |
 
 第一轮只需总导演、分镜师和评审。先把可独立阅读的分镜交给评审，不附导演意图。制作方的记录和未选候选不进入送审包。评审给出第一印象后，制片人再决定是否需要调整表演、剪辑或声音。只有分镜时明确标记为纸面评审，不宣称已观看成片。
