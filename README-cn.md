@@ -72,6 +72,7 @@ Creator 工作流的 `auto` 不会自动切换到平台扣费。本机失败或�
 
 - [`makucut-creator`](skills/makucut-creator/SKILL.md) 负责格式映射、校验、写入、回读和素材交付。可单独使用。
 - [`makucut-director`](skills/makucut-director/SKILL.md) 是可选的官方创意指南，按需组合现有模式卡、设计分镜与运镜。使用其他导演 Skill 时无需安装。
+- [`makucut-lyricist`](skills/makucut-lyricist/SKILL.md) 用于中文歌词共创，支持跨版挑句、拼接副歌和局部改韵。仅处理文字，无需账号或音频生成。
 - `makucut-collaborator` 帮助外部协作者了解仓库、私有仓申请、测试站、任务认领和 API 评论边界。
 
 Makucut 仍在开发中。外部协作者可以在任务 API 中评论已认领任务的协作进展，而 bug、文档遗漏、改进建议和正式结论应提交到对应项目的 GitHub Issue。Skill 本身的反馈请提交到 `makucut/skills` Issue。各项目更详细的架构、测试和发布说明以项目内的 `README.md` 为准。
