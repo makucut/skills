@@ -113,7 +113,7 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `91f6a7b` | 已发布安装基线 | 77 |
+| Creator sync `531a048` | 已发布安装基线 | 77 |
 | Creator sync `f60966e` | 上一版基线 | 72 |
 | Creator sync `e178822` | 更早基线 | 72 |
 

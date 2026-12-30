@@ -1786,3 +1786,44 @@ test('CLI JSON preserves only exact asr_quota_exhausted reason for generate-subt
   assert.equal(otherCommand.parsed.error.httpStatus, 402);
   assert.deepEqual(otherCommand.parsed.error.context, {});
 });
+
+test('directed asset uses the post-create revision and wjb_ queries use the work queue', async () => {
+  const posts = [];
+  const reads = [];
+  const direction = { workerId: 'wtk_12345678', channel: 'fake', model: 'fake' };
+  await withWorkflowServer((req, payload) => {
+    if (req.url === '/api/v1/membership/me') return { body: {
+      membership: { plan: 'creator', isMember: true, status: 'active', entitlements: { workerConcurrency: 1 } },
+      localWorkerAccess: { eligible: true }, features: { localWorkerEnabled: true },
+    } };
+    if (req.url === '/api/v1/agent/manifest') return { body: { contractVersion: 1 } };
+    if (req.url === WORKFLOW_PATH + '/assets') return { body: { asset: WORKFLOW_WORK.assets[0], revision: 2 } };
+    if (req.url === WORKFLOW_PATH) return { body: { work: WORKFLOW_WORK } };
+    if (req.url === WORKFLOW_PATH + '/local-worker-jobs') {
+      posts.push(payload);
+      return { body: { job: { id: 'wjb_test', status: 'queued' } } };
+    }
+    if (req.url === WORKFLOW_PATH + '/local-worker-jobs/wjb_test') {
+      reads.push(req.method);
+      return { body: { job: { id: 'wjb_test', status: 'succeeded' } } };
+    }
+    throw new Error(req.url);
+  }, async (client, baseUrl) => {
+    const build = client.workflows['build-assets'];
+    const opts = { workId: 'wrk_test', executionMode: 'local-worker', poll: false };
+    await build({ ...opts, revision: 1, payload: { assets: [{ kind: 'character', name: 'Test' }], direction } });
+    await build({ ...opts, revision: 2, payload: { assetIds: ['ast_test'] } });
+    await assert.rejects(build({ ...opts, revision: 1, payload: { assetIds: ['ast_test'], direction } }), /revision/);
+    assert.deepEqual(posts, [
+      { type: 'asset_image', payload: { assetId: 'ast_test', direction: { ...direction, revision: 2, platformCredits: 0 } } },
+      { type: 'asset_image', payload: { assetId: 'ast_test' } },
+    ]);
+    for (const cmd of ['get-job', 'wait-job']) {
+      await execFileAsync(process.execPath, [join(SKILL_ROOT, 'scripts/makucut.mjs'), cmd,
+        '--work-id', 'wrk_test', '--job-id', 'wjb_test'], {
+        env: { ...process.env, MAKUCUT_BASE_URL: baseUrl, MAKUCUT_TOKEN: 'mc_dlg_fake', MAKUCUT_BASIC_AUTH: '' },
+      });
+    }
+    assert.deepEqual(reads, ['GET', 'GET']);
+  });
+});

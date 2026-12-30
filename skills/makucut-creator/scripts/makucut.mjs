@@ -138,8 +138,8 @@ Platform generation & job commands:
     Platform mode: run storyboard_only first, then frames_only. storyboard_and_frames is BYOK-only.
   generate-audio --work-id <id> --revision <n> --json '{"kind":"voice|bgm|song","prompt":"..."}'
     Timed voice JSON: {"kind":"voice","includeSubtitles":true,"scriptText":"..."}
-  get-job --job-id <id>
-  wait-job --job-id <id> [--interval-ms <ms>] [--timeout-ms <ms>]
+  get-job --job-id <id> [--work-id <required for wjb_>]
+  wait-job --job-id <id> [--work-id <required for wjb_>] [--interval-ms <ms>] [--timeout-ms <ms>]
 
 Payload & Output options:
   --config <path>       Override the private connection file (default: ~/.config/makucut/creator.env)
@@ -1125,14 +1125,18 @@ async function main() {
     }
     case 'get-job': {
       const jobId = requireFlag(flags, 'job-id', positionals[0]);
-      result = await client.getJob(jobId);
+      result = jobId.startsWith('wjb_')
+        ? await client.getLocalWorkerJob(requireFlag(flags, 'work-id'), jobId)
+        : await client.getJob(jobId);
       break;
     }
     case 'wait-job': {
       const jobId = requireFlag(flags, 'job-id', positionals[0]);
       const intervalMs = flags['interval-ms'] ? Number(flags['interval-ms']) : undefined;
       const timeoutMs = flags['timeout-ms'] ? Number(flags['timeout-ms']) : undefined;
-      result = await client.waitJob(jobId, { intervalMs, timeoutMs });
+      result = jobId.startsWith('wjb_')
+        ? await client.waitLocalWorkerJob(requireFlag(flags, 'work-id'), jobId, { intervalMs, timeoutMs })
+        : await client.waitJob(jobId, { intervalMs, timeoutMs });
       break;
     }
     default:

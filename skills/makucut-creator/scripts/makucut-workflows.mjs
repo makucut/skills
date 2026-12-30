@@ -151,6 +151,21 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
       let revision = await resolveRevision(workId, input.revision);
       const assets = [];
       const generatedIds = [];
+      const route = payload.direction;
+      if (route !== undefined) {
+        if (mode !== 'local-worker' || payload.generate === false ||
+            !/^wtk_[A-Za-z0-9_-]{8,32}$/.test(route?.workerId ?? '') ||
+            !['dashscope', 'token-plan', 'tokenhub', 'fake'].includes(route.channel) ||
+            typeof route.model !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(route.model) ||
+            Object.keys(route).some(k => !['workerId', 'channel', 'model'].includes(k))) {
+          throw new Error('Local image direction requires only the public workerId, channel and model.');
+        }
+        const oneNew = payload.assets?.length === 1 && !payload.assetIds?.length &&
+          !payload.assets[0].filePath && payload.assets[0].kind !== 'sfx';
+        if (!oneNew && (payload.assets?.length || payload.assetIds?.length !== 1)) {
+          throw new Error('Choose one directed asset per revision.');
+        }
+      }
       for (const entry of payload.assets ?? []) {
         const { filePath, role, ...asset } = entry;
         if (filePath !== undefined) validFilePath(filePath);
@@ -175,9 +190,15 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
       const work = await getWork(workId);
       const targets = work.assets.filter((asset) =>
         asset.kind !== 'sfx' && (assetIds.length ? assetIds.includes(asset.id) : payload.scope === 'all' || !asset.files?.length));
+      if (route && (work.revision !== revision || targets.length !== 1)) {
+        throw new Error('Check the asset and latest revision before directed image generation.');
+      }
       const jobs = [];
       for (const asset of targets) {
-        const outcome = await localJob(input, 'asset_image', { assetId: asset.id });
+        const outcome = await localJob(input, 'asset_image', {
+          assetId: asset.id,
+          ...(route ? { direction: { ...route, revision, platformCredits: 0 } } : {}),
+        });
         jobs.push(outcome);
         if (outcome.status !== 'succeeded') break;
       }
