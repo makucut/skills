@@ -349,7 +349,7 @@ const actions = {
   'connection-status': '只读检查本机连接与身份；顶层 ok 表示命令执行成功，是否已连接须核对顶层 connected（status==="connected"）与 data.status。',
   'preview-manifest': '读取预演清单', quote: '查询本次操作报价，不执行生成',
   'asr-quota': '查询转写额度', 'payments-catalog': '查看可选商品',
-  'get-job': '查询原任务结果', 'wait-job': '轮询原任务，超时不代表失败',
+  'get-job': '查询原任务结果（wjb_ 需 --work-id）', 'wait-job': '轮询原任务（wjb_ 需 --work-id），超时不代表失败',
   'verify-work': '比对本地包和目标作品', 'export-work': '下载作品包到本地目录',
 };
 const edits = {
@@ -370,7 +370,7 @@ const workflows = {
   'generate-ideas': '生成灵感。返回 needs_local_text 时用 Worker basic-text 生成并校验 JSON 后带 --local-result-file 重跑。',
   'generate-outline': '生成大纲（先确认 configConfirmed:true）。返回 needs_local_text 时用 Worker basic-text 生成并校验 JSON，再带 --local-result-file 与原 --revision 重跑。',
   'refine-outline': '调整大纲',
-  'build-assets': '创建、上传或生成素材（--execution-mode local-worker 建议加 --no-wait，再用 Worker run --once --work-id <id> --job-id <job> 定向领取）',
+  'build-assets': '创建、上传或生成素材。普通任务不能定向领取。定向出图用 --execution-mode local-worker --no-wait，JSON 附 direction {workerId, channel, model}，每次一项，workerId 为公开 wtk_ ID。使用保存后的修订和素材 ID 领取。',
   'generate-assets': '提交素材生成任务',
   'generate-music': '处理配乐或本地文件（--execution-mode local-worker 建议加 --no-wait 并定向 run --once）。已有成曲候选请用 upload-recording',
   'generate-audio': '提交音频任务',
