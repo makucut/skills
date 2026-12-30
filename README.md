@@ -75,6 +75,8 @@ Use your favorite directing Skill or write your own storyboard. Makucut supports
 - [`makucut-lyricist`](skills/makucut-lyricist/SKILL.md) co-writes original Mandarin lyrics in text. Pick lines across drafts and refine the chorus without an account or audio generation.
 - `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, task claims, and API comments.
 
+[Film team exercise (Chinese)](docs/examples/film-team.md) · Plan a silent 30-second short, then review the storyboard independently.
+
 Makucut is still under active development. External collaborators may use task API comments for progress on claimed work. Bugs, documentation gaps, improvement proposals, and formal outcomes belong in the owning project's GitHub Issues. Send feedback about this Skill to `makucut/skills` Issues. Each project's `README.md` is the detailed source for its architecture, tests, and release process.
 
 ## Install
