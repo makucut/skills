@@ -72,6 +72,7 @@ Use your favorite directing Skill or write your own storyboard. Makucut supports
 
 - [`makucut-creator`](skills/makucut-creator/SKILL.md) handles mapping, validation, saving, readback and media handoff. It works on its own.
 - [`makucut-director`](skills/makucut-director/SKILL.md) offers optional official guidance on combining cards, storyboarding and camera motion. Skip it when using your own director.
+- [`makucut-lyricist`](skills/makucut-lyricist/SKILL.md) co-writes original Mandarin lyrics in text. Pick lines across drafts and refine the chorus without an account or audio generation.
 - `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, task claims, and API comments.
 
 Makucut is still under active development. External collaborators may use task API comments for progress on claimed work. Bugs, documentation gaps, improvement proposals, and formal outcomes belong in the owning project's GitHub Issues. Send feedback about this Skill to `makucut/skills` Issues. Each project's `README.md` is the detailed source for its architecture, tests, and release process.
