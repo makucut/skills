@@ -79,6 +79,8 @@ Makucut 仍在开发中。外部协作者可以在任务 API 中评论已认领�
 
 ## 安装
 
+想试用十岗创作团队，可从 [Agent Mesh 电影模板](https://github.com/makucut/agent-mesh/blob/main/docs/film.md) 开始。需要长期维护自己的技能库时，按 [Agent Health 双私仓指南](https://github.com/makucut/agent-health/blob/main/docs/team-setup.md) 管理角色和来源。内部方法与项目资料留在自己控制的私仓。单独使用公开创作技能无需建立团队工作区。
+
 需要 Node.js 22+。在项目目录运行：
 
 ```bash

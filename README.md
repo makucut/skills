@@ -79,6 +79,8 @@ Makucut is still under active development. External collaborators may use task A
 
 ## Install
 
+To try a complete film crew, start with the [Agent Mesh film template](https://github.com/makucut/agent-mesh/blob/main/docs/film.md). For a team that maintains its own skill library, follow the [Agent Health two-repository guide](https://github.com/makucut/agent-health/blob/main/docs/team-setup.md). Keep private methods and project material in repositories you control. Installing these public skills alone does not require a team workspace.
+
 Requires Node.js 22+. Run this in your project:
 
 ```bash
