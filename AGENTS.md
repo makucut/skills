@@ -7,7 +7,7 @@ promise a finished movie, hosting or distribution.
 
 ## What counts as evidence
 
-Baseline: Creator sync `3304ebf`, Node.js 22+. Check the installed
+Baseline: Creator sync `187d65c`, Node.js 22+. Check the installed
 version before advising a user. The table names selected commands, not complete
 invocations. Read [CLI usage](skills/makucut-creator/scripts/makucut.mjs) and
 [work format](skills/makucut-creator/references/work-format.md) for inputs.
@@ -26,9 +26,9 @@ Use the following labels in both languages.
 
 ## Maintainer baseline (2026-12-31)
 
-Creator sync `3304ebf` replaces tree `471bece53d936b469b9ae4e469456c5570471c52`
-with `1b4ab2557e1334e3673f0ce622d460bdc1aca410`.
-All 36 files match the reviewed release snapshot. Keep the source composition
+Creator sync `187d65c` replaces tree `1432e47bcaed0705a000c4bcf35cfe8f415d9e60`
+with `46c354f468e80c85b86fd9f57c12833f866d0a38`.
+All 37 files match the reviewed release snapshot. Keep the source composition
 and destination commit paired in the internal release record. Compare both trees
 before updating the checker. A match proves file parity only. Check installed help first.
 The six MV table commands are client capabilities only. Stop unless the selected
@@ -96,7 +96,7 @@ before generating media, and the revision before handing it off.
 
 | Goal and terms | CLI implemented | Screen, human decision and expected evidence |
 | --- | --- | --- |
-| Reuse a style | `list-presets`, `create-preset`, `update-preset`, `apply-preset` | Keep original notes separate. Review the intended scope and manual overrides. Verify the saved card and re-read the target after approval. |
+| Reuse a style | `list-presets`, `create-preset`, `update-preset`, `apply-preset` | Prefer author-defined values. Built-ins only illustrate possibilities. Keep original notes separate. Review the intended scope and manual overrides. Verify the saved card and re-read the target after approval. |
 | Set up | `connect`, `manifest`, `whoami` | After access approval, the user signs in to Studio with X, opens Account & Credits → Agent Delegation, selects expiry, works and modes, then enters the token privately in the terminal. Public discovery does not prove identity. Stop on missing or mismatched identity. |
 | Resume a draft | `list-works`, `get-work`, `state` | Confirm the work ID and title. Read the current revision (edit version) and blockers. Never create a replacement on a failed read. |
 | Choose a direction | `generate-ideas`, `create-work`, `generate-outline`, `patch-work` | Offer story options, let the user choose, and retain the work ID. Fountain is a plain-text screenplay outline. Check the ending before splitting it. |

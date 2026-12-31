@@ -73,3 +73,51 @@ test('camera requires matching digest, edits one shot and preserves assets and t
   await applyPreset(c,{...input,digest:'a'.repeat(64)});
   assert.deepEqual(c.writes[0].document.data.shots,[shots[0],{...shots[1],params:{camera:custom('pan_left')}}]);
 });
+
+test('commercial work without mv supports color-only and 4-dimension visual direction presets without faking mv', async () => {
+  const writes = [];
+  const client = {
+    listPresets: async () => ({ items: [{ id: 'p', effectVersion: 2, config }] }),
+    getWork: async () => ({
+      work: { id: 'w', subType: 'commercial', revision: 7 },
+      commercialDirection: null,
+    }),
+    patchWork: async (...args) => writes.push(args),
+  };
+  const colorPreview = await applyPreset(client, { ...opts, field: 'color' });
+  assert.equal(colorPreview.preview, true);
+  assert.deepEqual(colorPreview.mvChange.direction.values, {
+    look: { mode: 'off' },
+    color: custom('blue'),
+    lighting: { mode: 'off' },
+    composition: { mode: 'off' },
+  });
+  assert.deepEqual(colorPreview.mvChange.direction.manual, ['color']);
+  assert.equal(writes.length, 0);
+
+  await applyPreset(client, { ...opts, confirm: true, key: 'comm-dir-001' });
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0][2].mvChange.direction.values, config.values);
+  assert.equal(writes[0][3], 'comm-dir-001');
+
+  const musicClient = {
+    ...client,
+    listPresets: async () => ({ items: [{ id: 'p', effectVersion: 2, config: { kind: 'song', values: { title: 'x' } } }] }),
+  };
+  await assert.rejects(applyPreset(musicClient, { ...opts }), /Commercial works support director and visual field presets/);
+});
+
+test('commercial color-only preview respects existing settings and detects an older site', async () => {
+  const work = { id: 'w', revision: 7, subType: 'commercial' };
+  const saved = { values, source: null, manual: ['look'] };
+  const client = {
+    listPresets: async () => ({ items: [{ id: 'p', effectVersion: 2, config }] }),
+    getWork: async () => ({ work, commercialDirection: saved }),
+  };
+  const preview = await applyPreset(client, { ...opts, field: 'color' });
+  assert.deepEqual(preview.before, saved);
+  assert.deepEqual(preview.mvChange.direction.values, { ...values, color: custom('blue') });
+  assert.deepEqual(preview.mvChange.direction.manual, ['look', 'color']);
+  await assert.rejects(applyPreset({ ...client, getWork: async () => ({ work }) },
+    { ...opts, field: 'color', confirm: true, key: 'legacy' }), /did not return commercialDirection/);
+});

@@ -68,10 +68,10 @@ Creator 工作流的 `auto` 不会自动切换到平台扣费。本机失败或�
 
 选你喜欢的导演 Skill，或直接写下自己的分镜。Makucut 不限定创作风格。让 Agent 按[交接模板](skills/makucut-creator/references/external-creative-template.md)整理导演稿，预检并确认后导入工作台，继续编辑和审片。
 
-[个人模式卡](skills/makucut-creator/references/guidebook.md#personal-director-presets)可以只保存一个维度。复用组合卡时，用 `apply-preset --field color` 只借色彩，先看预览再确认。
+推荐按作品自写画面和声音，内置卡仅作范例。[个人模式卡](skills/makucut-creator/references/guidebook.md#personal-director-presets)可以只保存一个维度。复用组合卡时，用 `apply-preset --field color` 只借色彩，先看预览再确认。
 
 - [`makucut-creator`](skills/makucut-creator/SKILL.md) 负责格式映射、校验、写入、回读和素材交付。可单独使用。
-- [`makucut-director`](skills/makucut-director/SKILL.md) 是可选的官方创意指南，按需组合现有模式卡、设计分镜与运镜。使用其他导演 Skill 时无需安装。
+- [`makucut-director`](skills/makucut-director/SKILL.md) 是可选的官方创意指南，按需自写模式卡、设计分镜与运镜。使用其他导演 Skill 时无需安装。
 - [`makucut-lyricist`](skills/makucut-lyricist/SKILL.md) 用于中文歌词共创，支持跨版挑句、拼接副歌和局部改韵。仅处理文字，无需账号或音频生成。
 - `makucut-collaborator` 帮助外部协作者了解仓库、私有仓申请、测试站、任务认领和 API 评论边界。
 
@@ -117,7 +117,7 @@ npx skills add makucut/skills --list
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `3304ebf` | 已发布安装基线 | 80 |
+| Creator sync `187d65c` | 已发布安装基线 | 80 |
 | Creator sync `6849d2d` | 上一版基线 | 79 |
 | Creator sync `e178822` | 更早基线 | 72 |
 
