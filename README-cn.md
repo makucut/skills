@@ -109,12 +109,16 @@ npx skills add makucut/skills --list
 
 安装后技能位于对应 Agent 的技能目录，例如 `.agents/skills/<skill-name>` 或 `~/.config/opencode/skills/<skill-name>`。以 `SKILL.md` 实际所在目录作为 `SKILL_DIR`。
 
+### 首尾帧交图
+
+按[操作说明](skills/makucut-creator/references/frame-production.md)取平台组合词与有序原图。自带生图能力的模型或创作者可以直接交图，本机适配器可选，统一沿用镜头上传。离线核验不生成图片，显式执行可能产生外部费用。
+
 ## 版本状态
 
 | 版本 | 状态 | 命令数 |
 | --- | --- | ---: |
-| Creator sync `531a048` | 已发布安装基线 | 77 |
-| Creator sync `f60966e` | 上一版基线 | 72 |
+| Creator sync `6849d2d` | 已发布安装基线 | 79 |
+| Creator sync `531a048` | 上一版基线 | 77 |
 | Creator sync `e178822` | 更早基线 | 72 |
 
 下方快速开始只适用于已发布基线。指导用户前，先运行已安装的 `node "$SKILL_DIR/scripts/makucut.mjs" --help`，并与上表比对。更大的公开命令列表不代表可以执行未经复核的工作流。

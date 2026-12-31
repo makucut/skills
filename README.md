@@ -109,12 +109,16 @@ npx skills add makucut/skills --list
 
 Skills are installed into your agent's skill directory, for example `.agents/skills/<skill-name>` or `~/.config/opencode/skills/<skill-name>`. Use the actual `SKILL.md` directory as `SKILL_DIR`.
 
+### Frame handoff
+
+Use [the frame guide](skills/makucut-creator/references/frame-production.md) to prepare the platform prompt and ordered references. A creator can submit a selected image directly. An optional trusted local adapter uses the same upload path. Offline checks do not generate images. Explicit execution can incur external costs.
+
 ## Version status
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `531a048` | Published install baseline | 77 |
-| Creator sync `f60966e` | Previous baseline | 72 |
+| Creator sync `6849d2d` | Published install baseline | 79 |
+| Creator sync `531a048` | Previous baseline | 77 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
 Use the quick start below with the published baseline. Before advising a user, run the installed `node "$SKILL_DIR/scripts/makucut.mjs" --help` and compare it with this table. A larger advertised command list is not permission to execute an unreviewed workflow.
