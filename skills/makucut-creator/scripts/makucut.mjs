@@ -45,7 +45,7 @@ Discovery & Account:
   update-preset --preset-id <id> --revision <preset-rev> --json-file <preset> --idempotency-key <key>
   apply-preset --library personal|system --preset-id <id> --version <effect-version> --work-id <id> --revision <work-rev> [--field <dimension> | --shot-id <id>] [--replace-manual] [--confirm --idempotency-key <key> [--change-digest <digest>]]
   compare-card --work-id <id> --card-id <id> --version <n> --scope work|unit|shot [--unit-id <id>] [--shot-id <id>]
-  mv-presets [--locale zh-CN|en]
+  mv-presets [--locale zh-CN|en] [--pipeline-id mv_song_v1|visual_led_v1]
   export-table --work-id <id> --scope outline|units|shots
   complete-shots --work-id <id> [--unit-id <id>] --json-file <request-or-empty-table-rows>
   estimate-shots --work-id <id> --unit-id <id> --json-file <estimate-request>
@@ -700,7 +700,7 @@ async function main() {
       result = await compareCard(client, flags);
       break;
     case 'mv-presets':
-      result = await client.getMvPresets(flags.locale ?? 'zh-CN');
+      result = await client.getMvPresets(flags.locale ?? 'zh-CN', flags['pipeline-id']);
       break;
     case 'prepare-frames':
       result = await (await import('./makucut-frames.mjs')).prepareFrames(client, flags);

@@ -52,8 +52,23 @@ function workChange(mv, config, source, replace) {
 export async function applyPreset(client, opts) {
   const { library, id, version, workId, revision, shotId, confirm, key, replace, locale } = opts;
   if (!['personal', 'system'].includes(library)) throw Error('Use --library personal or system.');
-  const list = library === 'system' ? (await client.getMvPresets(locale)).systemPresets : (await client.listPresets()).items;
-  const card = list?.find(c => c.id === id && (library === 'system' ? c.version : c.effectVersion) === version);
+  // Resolve official cards from the target work's own catalog.
+  const target = library === 'system' ? await client.getWork(workId) : null;
+  let card;
+  if (library === 'system') {
+    const commercial = target.work?.subType === 'commercial' && !target.work.mv;
+    const catalog = await client.getMvPresets(locale, commercial ? 'visual_led_v1' : 'mv_song_v1');
+    const matches = c => c.id === id && c.version === version;
+    card = catalog.systemPresets?.find(matches);
+    if (!card) {
+      const item = catalog.cards?.find(matches);
+      if (item && fields.includes(item.field) && item.levels?.includes('work')) {
+        card = {config: {kind: item.field, value: {mode: 'card', id, version}}};
+      }
+    }
+  } else {
+    card = (await client.listPresets()).items?.find(c => c.id === id && c.effectVersion === version);
+  }
   if (!card) throw Error('Preset or effect version unavailable. Refresh the library.');
   const source = { library, id, version };
   let config = card.config;
@@ -81,7 +96,7 @@ export async function applyPreset(client, opts) {
   if (shotId || opts.digest) throw Error('Only camera presets target a shot.');
   if (replace && !['director', 'song', 'instrumental'].includes(config.kind))
     throw Error('--replace-manual is for combinations only.');
-  const response = await client.getWork(workId);
+  const response = target ?? await client.getWork(workId);
   const { work } = response;
   const isCommercial = work?.subType === 'commercial' && !work.mv;
   if (work?.id !== workId || work.revision !== revision || (!work.mv && !isCommercial)) {

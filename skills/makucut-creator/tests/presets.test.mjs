@@ -121,3 +121,31 @@ test('commercial color-only preview respects existing settings and detects an ol
   await assert.rejects(applyPreset({ ...client, getWork: async () => ({ work }) },
     { ...opts, field: 'color', confirm: true, key: 'legacy' }), /did not return commercialDirection/);
 });
+
+for (const commercial of [true, false]) {
+  test('official combination and single visual card, commercial=' + commercial, async () => {
+    const client = fixture();
+    if (commercial) client.getWork = async () => ({
+      work: {id: 'w', revision: 7, subType: 'commercial'}, commercialDirection: direction,
+    });
+    client.getMvPresets = async (_, pipeline) => {
+      assert.equal(pipeline, commercial ? 'visual_led_v1' : 'mv_song_v1');
+      return {
+        systemPresets: [{id:'p', version:2, config}],
+        cards: [{id:'c', version:1, field:'color', levels:['work']},
+          {id:'move', version:1, field:'camera', levels:['shot']}],
+      };
+    };
+    const base = {...opts, library:'system'};
+    const preview = await applyPreset(client, {...base, field:'color'});
+    assert.deepEqual(preview.mvChange.direction.values, {...values, color:custom('blue')});
+    const single = {...base, id:'c', version:1};
+    const one = await applyPreset(client, single);
+    assert.deepEqual(one.mvChange.direction.values, {...values, color:{mode:'card',id:'c',version:1}});
+    await assert.rejects(applyPreset(client, {...single,version:2}), /unavailable/);
+    await assert.rejects(applyPreset(client, {...single,id:'move'}), /unavailable/);
+    assert.equal(client.writes.length, 0);
+    await applyPreset(client, {...single, confirm:true, key:'approved'});
+    assert.deepEqual(client.writes, [['w',7,{mvChange:one.mvChange},'approved']]);
+  });
+}

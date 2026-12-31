@@ -20,7 +20,7 @@ Start from the creator’s brief for visuals and sound. Built-ins are optional e
 1. 先用 `get-work` 核对作品类型、修订和目标单元。允许人工稿和第三方导演稿。只有作者要求官方建议时才使用 Director。文字盲评先比较内容与理由，揭晓后由作者选用、综合或保留原稿。评分不会授权改稿。
 2. MV 先确认主轨与歌词时间，再排视觉大纲和镜头。创意视频可以先定画面再选背景乐。区分纯音乐、歌词和旁白。试听候选后明确采用，保存字幕后刷新核对时间。
 3. 创意库注明参考版本、借鉴与排除项，只升级选中的引用。内部参考不自动送模。要让模型看到的角色、场景和道具需明确绑定。角色三视图按下文验收。
-4. 官方目录用 `mv-presets`，个人库用 `list-presets`。按来源、ID 和生效版本定位。MV 和商业短片沿用各自作品类型。商业稿用 `get-work` 响应顶层 `commercialDirection` 核对原值，null 表示未设置，缺字段先检查站点支持。不要创建占位 MV。
+4. MV 官方目录用 `mv-presets`，创意视频用 `mv-presets --pipeline-id visual_led_v1`，个人库用 `list-presets`。按来源、ID 和生效版本定位。MV 和商业短片沿用各自作品类型。商业稿用 `get-work` 响应顶层 `commercialDirection` 核对原值，null 表示未设置，缺字段先检查站点支持。不要创建占位 MV。
 5. `apply-preset` 先预览。组合只借色彩加 `--field color`，单项卡直接用。核对 `before` 和 `mvChange`，确认后用同一修订和幂等键保存，回读一镜继承、一镜例外。只改动作时保留首尾状态、服装、色彩和机位。未指定字段保留原值。冲突时重新读取并预览。
 
 ## 首尾帧生产与交图
