@@ -110,7 +110,7 @@ test('the two MV paths give actionable instructions and consistent JSON help', (
 });
 
 test('published instructions use current quotes and omit speculative contracts', () => {
-  for (const file of ['GUIDE.md', 'references/work-format.md']) {
+  for (const file of ['SKILL.md', 'references/work-format.md']) {
     const text = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
     assert.doesNotMatch(text, /proposed\s+contract|\b[1-9]\d* (?:creative-script |platform )?credits?\b/i);
     assert.match(text, /finalCredits/);

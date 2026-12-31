@@ -549,11 +549,10 @@ test('MakucutApiError preserves the ASR quota exhaustion context from a 402 resp
   );
 });
 
-test('Creator entry, operations guide and format docs contain no internal prompt leakage', async () => {
-  const entry = await readFile(join(SKILL_ROOT, 'SKILL.md'), 'utf8');
-  const skillDoc = await readFile(join(SKILL_ROOT, 'GUIDE.md'), 'utf8');
+test('SKILL.md and references/work-format.md contain zero internal prompt leakage', async () => {
+  const skillDoc = await readFile(join(SKILL_ROOT, 'SKILL.md'), 'utf8');
   const formatDoc = await readFile(join(SKILL_ROOT, 'references', 'work-format.md'), 'utf8');
-  const combined = `${entry}\n${skillDoc}\n${formatDoc}`;
+  const combined = `${skillDoc}\n${formatDoc}`;
 
   // Ensure required high-level contract guidance is present
   assert.match(skillDoc, /\/api\/v1\/agent\/manifest/);
