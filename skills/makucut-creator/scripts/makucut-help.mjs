@@ -7,6 +7,13 @@ const unitSeven = '已有九单元时先 get-work 确认第 7 单元的真实 un
 const tableBase = '先 export-table 导出当前整表，不要重建九单元；只修改第 7 单元对应行。';
 
 const guides = {
+  'patch-asset': {
+    goal:'按 ID 修改作品素材卡单项文字，默认只预览。', before:'先 get-work 核对版本。组合词预览沿用会员权限。',
+    options:'--json 或 --json-file 只传 description（跨镜描述）或 prompt（制图词）。空串表示清空。',
+    example:`--work-id WORK --asset-id ASSET --revision 10 --json '{"description":"蓝外套"}'`,
+    effect:'默认列引用、实际变化及不可比较项。加 --save 保存并回读，不生成或替换图片。',
+    recover:'修订变化或保存结果不明时先 get-work，勿重复提交。', next:'检查涉及的帧位，按需要重新导出。'
+  },
   'prepare-frames': {
     goal:'按平台正文和原图顺序准备首尾帧，禁止另写提示词。', before:'有效会员和作品读取权限。',
     options:'按作品、单元或镜头导出到新目录。', example:'--work-id WORK --frame both --out ./inputs',

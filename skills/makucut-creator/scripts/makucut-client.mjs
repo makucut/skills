@@ -497,6 +497,24 @@ export function createMakucutClient(options = {}) {
         revision,
         body: withRevision(payload, revision),
       }),
+    editAssetText: async (workId, assetId, revision, fields, save = false) => {
+      const keys = Object.keys(fields ?? {});
+      const key = keys[0];
+      if (keys.length !== 1 || !['description','prompt'].includes(key) || typeof fields[key] !== 'string' ||
+          !Number.isSafeInteger(revision) || revision < 1) {
+        throw new Error('Supply a revision and exactly one string field: description or prompt.');
+      }
+      const path = '/api/v1/works/' + enc(workId) + '/assets/' + enc(assetId);
+      const body = { revision, [key]:fields[key] };
+      if (!save) return request(path + '/preview-text', {method:'POST', revision, body});
+      const saved = await request(path, {method:'PATCH', revision, body});
+      const {work} = await client.getWork(workId);
+      const asset = work.assets.find(a => a.id === assetId);
+      if (work.id !== workId || work.revision !== saved.revision || asset?.[key] !== fields[key]) {
+        throw new Error('Asset saved but readback differs. Inspect get-work before retrying.');
+      }
+      return {workId, assetId, revision:work.revision, field:key, value:asset[key], verified:true};
+    },
     patchShot: (workId, unitId, shotId, revision, payload) =>
       request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/${enc(shotId)}`, {
         method: 'PATCH',
