@@ -55,6 +55,8 @@ Discovery & Account:
   get-work --work-id <id>                              GET /api/v1/works/:workId
   state --work-id <id>                                 Inspect playback blockers and next action
   preview-manifest --work-id <id>                      Read the authorized preview manifest
+  prepare-frames --work-id <id> [--revision <n>] [--unit-id <id>] [--shot-id <id>] [--frame start|end|both] [--route-id <id>] --out <new-dir>
+  check-frames --pack <dir> [--profile <local.json> [--execute]]
   reference-prompts --work-id <id> [--stage <stage>] [--unit-id <id>] [--shot-id <id>]  GET /api/v1/works/:workId/reference-prompts
   quote --json '{...}'                                 POST /api/v1/billing/quote
   asr-quota                                            GET /api/v1/billing/asr-quota
@@ -77,6 +79,7 @@ Mode A — Direct Upload & Editing (0 Credits):
   delete-shot --work-id <id> --unit-id <id> --shot-id <id> --revision <n>
   reorder-shots --work-id <id> --unit-id <id> --revision <n> --json '{"shotIds":["<id>", "..."]}'
   set-poster --work-id <id> --aspect 9:16|16:9 (--file <image> | --shot-id <id> --frame startFrame|endFrame | --clear upload|shot) [--revision <n>]
+  upload-shot --pack <dir> --key <job-key> [--file <image>] [--revision <n>]
   upload-shot --work-id <id> --unit-id <id> --shot-id <id> --file <path> [--slot referenceFrame|endFrame|videoClip] [--revision <n>]
   create-asset --work-id <id> --revision <n> --json '{}'
   upload-asset --work-id <id> --asset-id <id> --file <path> [--role <role> | --view <view>] [--kind <kind>] [--revision <n>] [--replace-file-id <id>]
@@ -558,7 +561,7 @@ async function main() {
     }
   }
 
-  const configured = await loadCreatorConfig({
+  const configured = command === "check-frames" && flags.execute === undefined ? {} : await loadCreatorConfig({
     ...(typeof flags.config === 'string' ? { configPath: flags.config } : {}),
   });
   const client = createMakucutClient({
@@ -697,6 +700,12 @@ async function main() {
       break;
     case 'mv-presets':
       result = await client.getMvPresets(flags.locale ?? 'zh-CN');
+      break;
+    case 'prepare-frames':
+      result = await (await import('./makucut-frames.mjs')).prepareFrames(client, flags);
+      break;
+    case 'check-frames':
+      result = await (await import('./makucut-frames.mjs')).checkFrames(client, flags);
       break;
     case 'reference-prompts':
       try {
@@ -918,6 +927,10 @@ async function main() {
       break;
     }
     case 'upload-shot': {
+      if (flags.pack !== undefined || flags.key !== undefined) {
+        result = await (await import('./makucut-frames.mjs')).uploadFrame(client, flags);
+        break;
+      }
       const workId = requireFlag(flags, 'work-id', positionals[0]);
       const unitId = requireFlag(flags, 'unit-id', positionals[1]);
       const shotId = requireFlag(flags, 'shot-id', positionals[2]);

@@ -5,6 +5,14 @@ description: Bring a storyboard from any directing Skill or a human author into 
 
 # Makucut Creator Skill
 
+## 首尾帧生产与交图
+
+按[生产操作说明](references/frame-production.md)用 `prepare-frames` 取平台正文与按序原图。自带生图或人工交图无需适配器，配置执行可选。两者统一用 `upload-shot --pack ... --key ...` 回填选定图片，手交加 `--file`。不得本地重写生产词或自行丢图。
+
+## 角色三视图 · Character turnaround
+
+每个角色交付一张横版合图。画面从左到右并排展示同一人的正面主定妆、90° 侧面、背面，三面全身等比例，造型一致。生成、审图、抽次和验收均按整张合图计算。先看原图再入库，旧界面仅将整图上传一次到 `front` 主图位。不得按三个槽位拆图、补单面或重复上传。存量分图留作历史参考，未授权不覆盖或删除。详见[素材用途与验收](references/work-format.md#character-turnaround)。
+
 Makucut is a **pre-render creative tool** (final 1080p/4K rendering and publishing happen outside Makucut).
 
 Use the creator’s chosen directing Skill or their own brief. Any visual style is welcome. Map the selected wording to the [MV handoff format](references/external-creative-template.md). Do not load a director, append house prompts, fill optional style choices or rewrite lyrics unless asked. Keep existing choices on edits. Flag missing required inputs and anything the format cannot represent.

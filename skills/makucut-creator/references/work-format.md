@@ -227,6 +227,12 @@ node "${SKILL_DIR}/scripts/makucut.mjs" create-checkout --sku <id> --return-url 
 
 > **Important:** **Never** create a `kind: "bgm"` asset card. Background music is managed by `audioMaster.bgm` (full work) or `unit.bgmOverride` (unit override).
 
+### Character turnaround
+
+A character turnaround (角色三视图) is **one landscape image per character**. Show the same person three times in a single row, full-length and at matching scale, facing front, in true profile, and from behind. Check identity, proportions, hair, costume, footwear, framing and alignment across the sheet. A single portrait, a group photo or three loose files fails this check. Count each candidate sheet once, even when a view fails. Keep historical costs separate.
+
+On the legacy interface, upload the complete sheet once as `--role front` and verify the actual image and its character binding. Leave legacy side/back files intact unless migration is explicitly authorized. When the interface changes, verify the current upload contract. The table lists accepted API values only.
+
 Allowed `role` values when uploading files for each `kind` (the CLI accepts `--role` or `--view`; when `--role` is omitted, it infers the default from `asset.kind`):
 
 | `asset.kind` | Allowed `role` | CLI default `role` | File types |

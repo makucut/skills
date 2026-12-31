@@ -7,6 +7,17 @@ const unitSeven = '已有九单元时先 get-work 确认第 7 单元的真实 un
 const tableBase = '先 export-table 导出当前整表，不要重建九单元；只修改第 7 单元对应行。';
 
 const guides = {
+  'prepare-frames': {
+    goal:'按平台正文和原图顺序准备首尾帧，禁止另写提示词。', before:'有效会员和作品读取权限。',
+    options:'按作品、单元或镜头导出到新目录。', example:'--work-id WORK --frame both --out ./inputs',
+    effect:'只读导出，不生成。', recover:'检查修订、引用与权限。', next:'check-frames --pack ./inputs',
+  },
+  'check-frames': {
+    goal:'离线核验输入，显式执行可信本地配置。', before:'准备好未改动的输入包。',
+    options:'默认离线。--execute 会调用本机命令。', example:'--pack ./inputs --profile ./profile.json',
+    effect:'执行前联网核修订，不上传或采用。', cost:'仅核验免费，执行可能产生外部费用，须先授权。',
+    recover:'查看 started.json 和执行工具结果，不自动重试。', next:'核对 receipt.json 与候选文件。',
+  },
   'export-review-mp4': {
     goal: '在本机将 video-pack.zip 渲染为带水印与实时时间码的 720p 轻量评审 MP4（0 积分，不占用服务端 ffmpeg）',
     before: '准备本地导出的 video-pack.zip，或指定有读权限的 --work-id；宿主机需安装 ffmpeg/ffprobe。',
@@ -37,7 +48,7 @@ const guides = {
   'upload-shot': {
     goal: '上传所选镜头的参考帧或已有片段',
     before: '先取得真实 work、unit、shot ID 与当前 revision，确认文件权利和槽位。',
-    options: '--slot referenceFrame 用于起始静帧，--slot endFrame 只用于动作镜头的尾帧，--slot videoClip 上传已有视频片段。',
+    options: '--pack DIR --key KEY 统一交图。手动或自带模型传 --file，省略文件则取本机执行回执。也支持原有 ID 方式，--slot referenceFrame 用于起始静帧，--slot endFrame 只用于动作镜头的尾帧，--slot videoClip 上传已有视频片段。',
     example: '--work-id "$W" --unit-id "$U" --shot-id "$S" --revision "$REV" --slot endFrame --file ./end.png',
     effect: '只上传所选镜头的文件，不生成图片或视频，不改其他镜头。',
     recover: '文件、槽位或修订不符就停止；不要借用其他镜头的媒体或覆盖未知内容。',
