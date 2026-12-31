@@ -363,6 +363,11 @@ export function createMakucutClient(options = {}) {
     getManifest: () => request('/api/v1/agent/manifest', { auth: false }),
     whoami: () => request('/api/v1/me'),
     getMembership: () => request('/api/v1/membership/me'),
+    getFrameReferences: (workId, shotId, unitId, frameRole, routeId) => {
+      const query = new URLSearchParams({unitId, frameRole});
+      if (routeId) query.set('routeId', routeId);
+      return request('/api/v1/works/' + enc(workId) + '/shots/' + enc(shotId) + '/frame-references?' + query);
+    },
     getReferencePrompts: (workId, { stage = 'outline', unitId, shotId } = {}) => {
       const params = new URLSearchParams({ stage });
       if (unitId) params.set('unitId', unitId);
@@ -528,6 +533,9 @@ export function createMakucutClient(options = {}) {
       const { blob, filename } = await readFileAsBlob(filePath);
       const fd = new FormData();
       fd.set('file', blob, filename);
+      if (opts.expectedSha256 && createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex') !== opts.expectedSha256) {
+        throw new Error('Selected image changed before upload.');
+      }
       if (opts.slot) {
         fd.set('slot', String(opts.slot));
       }
