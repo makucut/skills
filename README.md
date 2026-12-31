@@ -68,10 +68,10 @@ This repository contains public Agent Skills and their supporting scripts. It do
 
 Use your favorite directing Skill or write your own storyboard. Makucut supports any creative style. Ask your agent to map the brief to the [handoff template](skills/makucut-creator/references/external-creative-template.md), run preflight and import the approved changes into Studio for editing and review.
 
-[Personal presets](skills/makucut-creator/references/guidebook.md#personal-director-presets) can hold one dimension. Use `apply-preset --field color` to borrow only the palette from a combination. Preview before confirming.
+Write your own visual and sound settings. Built-ins are optional examples. [Personal presets](skills/makucut-creator/references/guidebook.md#personal-director-presets) can hold one dimension. Use `apply-preset --field color` to borrow only the palette from a combination. Preview before confirming.
 
 - [`makucut-creator`](skills/makucut-creator/SKILL.md) handles mapping, validation, saving, readback and media handoff. It works on its own.
-- [`makucut-director`](skills/makucut-director/SKILL.md) offers optional official guidance on combining cards, storyboarding and camera motion. Skip it when using your own director.
+- [`makucut-director`](skills/makucut-director/SKILL.md) offers optional official guidance on authoring settings, storyboarding and camera motion. Skip it when using your own director.
 - [`makucut-lyricist`](skills/makucut-lyricist/SKILL.md) co-writes original Mandarin lyrics in text. Pick lines across drafts and refine the chorus without an account or audio generation.
 - `makucut-collaborator` explains repository boundaries, private-repository onboarding, test access, task claims, and API comments.
 
@@ -117,7 +117,7 @@ Use [the frame guide](skills/makucut-creator/references/frame-production.md) to 
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `3304ebf` | Published install baseline | 80 |
+| Creator sync `adde2ca` | Published install baseline | 80 |
 | Creator sync `6849d2d` | Previous baseline | 79 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
