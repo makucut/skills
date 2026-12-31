@@ -119,3 +119,7 @@ node "${SKILL_DIR}/scripts/makucut.mjs" patch-work --work-id "$W" --revision "$R
 ```
 
 Read back the work and the live share (?watch=live). Omit the field to keep it or send null to clear it. A public refresh with equivalent access keeps the existing wall snapshot, including its original introduction and landscape poster. Only an administrator can promote a new snapshot. Preserve all intended frame and clip permissions when refreshing. Revoking, adding a passcode or withdrawing media permissions can hide an old release. Never change permissions or activate a release to test a description.
+
+## 作品内共享素材卡文字
+
+用 `get-work` 核对作品修订与素材 ID。用 `patch-asset` 预览单字段修改，明确保存时加 `--save` 并核对回读。共享描述可能进入多镜，制图词可保留单张图的要求。内容取舍由创作者决定。[调用示例与影响范围](references/asset-text.md)

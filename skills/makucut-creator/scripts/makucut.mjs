@@ -81,6 +81,7 @@ Mode A — Direct Upload & Editing (0 Credits):
   set-poster --work-id <id> --aspect 9:16|16:9 (--file <image> | --shot-id <id> --frame startFrame|endFrame | --clear upload|shot) [--revision <n>]
   upload-shot --pack <dir> --key <job-key> [--file <image>] [--revision <n>]
   upload-shot --work-id <id> --unit-id <id> --shot-id <id> --file <path> [--slot referenceFrame|endFrame|videoClip] [--revision <n>]
+  patch-asset --work-id <id> --asset-id <id> --revision <n> --json '{}' [--save]
   create-asset --work-id <id> --revision <n> --json '{}'
   upload-asset --work-id <id> --asset-id <id> --file <path> [--role <role> | --view <view>] [--kind <kind>] [--revision <n>] [--replace-file-id <id>]
   upload-recording --work-id <id> --type song|instrumental --file <path> --revision <n> --idempotency-key <key>
@@ -938,6 +939,15 @@ async function main() {
       const revision = parseRevision(flags, false);
       const slot = typeof flags.slot === 'string' ? flags.slot.trim() : undefined;
       result = await client.uploadShotMedia(workId, unitId, shotId, filePath, { revision, slot });
+      break;
+    }
+    case 'patch-asset': {
+      if ((flags.save !== undefined && flags.save !== true) ||
+          (flags.json !== undefined && flags['json-file'] !== undefined)) {
+        throw new Error('Use one JSON input. Only standalone --save writes the asset.');
+      }
+      result = await client.editAssetText(requireFlag(flags,'work-id'), requireFlag(flags,'asset-id'),
+        parseRevision(flags,true), await readJsonPayload(flags,true), flags.save === true);
       break;
     }
     case 'create-asset': {

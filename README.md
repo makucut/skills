@@ -117,8 +117,8 @@ Use [the frame guide](skills/makucut-creator/references/frame-production.md) to 
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `6849d2d` | Published install baseline | 79 |
-| Creator sync `531a048` | Previous baseline | 77 |
+| Creator sync `3304ebf` | Published install baseline | 80 |
+| Creator sync `6849d2d` | Previous baseline | 79 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
 Use the quick start below with the published baseline. Before advising a user, run the installed `node "$SKILL_DIR/scripts/makucut.mjs" --help` and compare it with this table. A larger advertised command list is not permission to execute an unreviewed workflow.
