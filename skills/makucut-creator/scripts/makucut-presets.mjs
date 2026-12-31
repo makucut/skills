@@ -81,9 +81,20 @@ export async function applyPreset(client, opts) {
   if (shotId || opts.digest) throw Error('Only camera presets target a shot.');
   if (replace && !['director', 'song', 'instrumental'].includes(config.kind))
     throw Error('--replace-manual is for combinations only.');
-  const { work } = await client.getWork(workId);
-  if (work.id !== workId || work.revision !== revision || !work.mv) throw Error('Refresh the target MV and its revision.');
-  const mvChange = workChange(work.mv, config, source, replace);
-  if (!confirm) return { preview: true, source, workId, revision, before: work.mv[mvChange.op] ?? null, mvChange };
+  const response = await client.getWork(workId);
+  const { work } = response;
+  const isCommercial = work?.subType === 'commercial' && !work.mv;
+  if (work?.id !== workId || work.revision !== revision || (!work.mv && !isCommercial)) {
+    throw Error('Refresh the target MV or commercial work and its revision.');
+  }
+  if (isCommercial && config.kind !== 'director' && !fields.includes(config.kind)) {
+    throw Error('Commercial works support director and visual field presets (look, color, lighting, composition) only.');
+  }
+  if (isCommercial && !Object.hasOwn(response, 'commercialDirection')) {
+    throw Error('This site did not return commercialDirection. Check site support before applying the preset.');
+  }
+  const container = isCommercial ? { direction: response.commercialDirection ?? null } : work.mv;
+  const mvChange = workChange(container, config, source, replace);
+  if (!confirm) return { preview: true, source, workId, revision, before: container[mvChange.op] ?? null, mvChange };
   return client.patchWork(workId, revision, { mvChange }, key);
 }

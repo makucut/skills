@@ -11,7 +11,9 @@ description: Author and reuse creator-defined visual and music settings (自写�
 
 Start from the creator’s brief for visuals and sound. Built-ins are optional examples. Preserve unspecified choices and local overrides. Save a personal card only for reuse. Preview, apply with approval and verify.
 
-[怎么写、何时保存、商业短片限制 · Guidebook](references/guidebook.md#personal-director-presets)
+[自写、应用和核对 · Agent reference](references/guidebook.md#personal-director-presets)
+
+给用户说明时，链接当前站点的[中文产品指南](https://makucut.com/zh/guide#presets)或 [English product guide](https://makucut.com/guide#presets)。使用测试站时沿用当前站点地址。
 
 ## 首尾帧生产与交图
 

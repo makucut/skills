@@ -5,6 +5,8 @@ description: Configure, verify, and operate a Makucut Local Worker using shell-i
 
 # Makucut Local Worker
 
+For setup, a targeted first frame and interrupted uploads, use the [product guide](https://makucut.com/guide#local-worker) or [中文使用指南](https://makucut.com/zh/guide#local-worker) on the active site. Checking a connection does not authorize a job.
+
 Local Worker executes supported Makucut jobs on the user's machine. It claims jobs
 from `https://makucut.com`, calls the configured local provider, and uploads the
 result back to Makucut. Supported intermediate jobs include `asset_image`,

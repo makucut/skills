@@ -17,7 +17,7 @@ Identify what the viewer should notice and what should remain unchanged. Keep th
 
 Write the approved intent in the creator’s words. Leave open choices open. Keep shared direction separate from local changes. Use a built-in only when explicitly selected. Preserve start, action and end separately.
 
-See the [Director Guidebook](references/guidebook.md) for examples, optional camera movement and handoff.
+For creator-facing examples, see the [product guide](https://makucut.com/guide#presets) or [中文产品指南](https://makucut.com/zh/guide#presets) on the active site. See the [Director Guidebook](references/guidebook.md) for examples, optional camera movement and handoff.
 
 ## Handoff
 

@@ -133,11 +133,11 @@ node "$cli" adopt-recording --work-id "$W" --revision "$REVIEWED_REV" --candidat
 
 **按效果验收。** 在支持的 MV 中，正文放入下方示例的 `config.value.text`，说明放 `description`。存入个人库后，作品还没有改变。预览时比较前后值，若额外维度被关闭或覆盖，停在预览。确认应用后回读同一修订的作品，选一镜继承、一镜有例外，核对 `reference-prompts` 与 `prepare-frames` 的对应首尾帧。修改卡库也不会自动更新旧作品。
 
-**已有商业短片。** 先读作品类型和修订。此版 CLI 的导演卡路径要求 `work.mv`。缺失时保留原文和目标范围，说明尚未应用。不要改作品类型、借用近似范例或改写官方生产词。分类字段 `directorStyle` 不能代替自写正文。
+**已有商业短片。** 保持作品类型不变。先用 `get-work` 读取作品修订和响应顶层的 `commercialDirection`。返回 null 表示尚未设置。若字段缺失，先核实站点支持情况，保留草稿。用下方 `apply-preset` 命令预览和应用个人视觉卡。单项卡直接应用，组合卡只取色彩时加 `--field color`，应用完整组合时省略它。核对 `before` 与 `mvChange.direction`，保存后回读同一字段，检查背景乐、单元和单镜例外。遇到 409 重新读稿并预览。别把 `directorStyle` 分类当作自写正文。
 
 **Choose the scope first.** For a palette alone write only color. Keep lighting, camera and composition intact. For rhythm alone keep the current song or instrumental arrangement. Use a built-in only when deliberately selected and its expanded settings fit. Preview before writing. Stop if other values change unexpectedly. After applying, check an inheriting shot and an override against the same revision of the frame preview and official pack.
 
-**Commercial shorts.** This CLI requires `work.mv` for director presets. If absent, keep the proposed text and scope, report it as unapplied and leave the work type and official prompts intact. A classification cannot carry a custom treatment.
+**Commercial shorts.** Keep the commercial work type. Read the current revision and top-level `commercialDirection` in the `get-work` response. Null means unset. A missing field requires a site capability check. Preview the visual preset using the commands below. Omit `--field` for a single preset or a full combination. Add `--field color` to extract just color from a combination. Compare `before` with `mvChange.direction`, then read back the saved direction, music and local exceptions. On 409 read and preview again. This path handles visual settings only.
 
 1. For a one-off choice, use the supported custom values at the intended scope. A saved card is optional. Check the live catalog for each field, level, ID and version. A work-level director preset and a shot camera value are different.
 2. To reuse a combination, open the MV direction panel in Studio. Select only the requested cards or enter custom values. Review the work changes with the creator before applying. Once the direction is saved, choose **保存为导演风格预设** (save as director style preset), check the included fields, name it and save. Reopen the personal library to verify it. If the library is unavailable, keep the choices in the work and report that no reusable card was created.
