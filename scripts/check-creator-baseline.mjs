@@ -7,10 +7,10 @@ import { TRANSFER_COMMANDS } from '../skills/makucut-creator/scripts/makucut-tra
 import { WORKFLOW_COMMANDS } from '../skills/makucut-creator/scripts/makucut-workflows.mjs';
 
 export const BASELINE = Object.freeze({
-  syncCommit: '187d65c',
-  previousTree: '1432e47bcaed0705a000c4bcf35cfe8f415d9e60',
-  tree: '46c354f468e80c85b86fd9f57c12833f866d0a38',
-  fileCount: 37,
+  syncCommit: 'be846c7',
+  previousTree: '1b4ab2557e1334e3673f0ce622d460bdc1aca410',
+  tree: '1432e47bcaed0705a000c4bcf35cfe8f415d9e60',
+  fileCount: 36,
   commands: 80,
   readmeCommands: Object.freeze(['connect', 'manifest', 'whoami']),
   skillExamples: 6,
@@ -90,7 +90,7 @@ export function verifyBaseline({
   checkVersionStatusRow('README.md', readmeEn, 'Published install baseline', baseline.syncCommit, baseline.commands);
   checkVersionStatusRow('README-cn.md', readmeCn, '已发布安装基线', baseline.syncCommit, baseline.commands);
 
-  checkCommandSet('GUIDE.md', names(read(`${MIRROR}/GUIDE.md`), EXAMPLE_PATTERN), advertised, baseline.skillExamples);
+  checkCommandSet('SKILL.md', names(read(`${MIRROR}/SKILL.md`), EXAMPLE_PATTERN), advertised, baseline.skillExamples);
   checkCommandSet('references/work-format.md', names(read(`${MIRROR}/references/work-format.md`), EXAMPLE_PATTERN), advertised, baseline.formatExamples);
 
   const agents = read('AGENTS.md');
@@ -135,7 +135,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const result = verifyBaseline();
   console.log(`Creator ${result.tree} files ${result.fileCount} commands ${result.commands}`);
   console.log(`README pair ${result.readmeCommands}`);
-  console.log(`GUIDE.md ${result.skillExamples}`);
+  console.log(`SKILL.md ${result.skillExamples}`);
   console.log(`references/work-format.md ${result.formatExamples}`);
   console.log(`AGENTS.md ${result.guidanceNames}`);
 }
