@@ -1,9 +1,17 @@
 ---
 name: makucut-creator
-description: Bring a storyboard from any directing Skill or a human author into Makucut Studio through the Agent API. Map, validate, save and verify editable work without choosing its style. Use when the user asks to create a Makucut MV, narration, or hook; upload local storyboards, images, audio, or clips (0 credits); generate ideas, outlines, units, assets, shots, subtitles, and audio through the platform API; or export a video pack for external final rendering.
+description: Author and reuse creator-defined visual and music settings (自写模式卡). Bring a storyboard from any directing Skill or a human author into Makucut Studio through the Agent API. Map, validate, save and verify editable work without choosing its style. Use when the user asks to create a Makucut MV, narration, or hook; upload local storyboards, images, audio, or clips (0 credits); generate ideas, outlines, units, assets, shots, subtitles, and audio through the platform API; or export a video pack for external final rendering.
 ---
 
 # Makucut Creator Skill
+
+## 模式卡原则 · Author your own settings
+
+**优先按作品自写，内置卡只作范例。** 创作者或其选定的 Skill 决定画面和声音。只写已定维度，保留其他设置与局部例外。一次使用可直接自定义，需要复用再存个人卡。查目录不等于选卡。先预览，再按授权应用并回读。
+
+Start from the creator’s brief for visuals and sound. Built-ins are optional examples. Preserve unspecified choices and local overrides. Save a personal card only for reuse. Preview, apply with approval and verify.
+
+[怎么写、何时保存、商业短片限制 · Guidebook](references/guidebook.md#personal-director-presets)
 
 ## 首尾帧生产与交图
 
@@ -36,8 +44,8 @@ Confirm **free vs paid** and **local vs platform** before any metered step. Neve
 
 ## 2. Style, custom dimensions, and Studio `{}` JSON editing
 
-- Run `node "${SKILL_DIR}/scripts/makucut.mjs" manifest` first (`GET /api/v1/agent/manifest`) and `mv-presets` to read live enums and descriptions. Unknown `genre` / `directorStyle` normalize to `"other"`.
-- `create-work` requires `title`, `genre` and `directorStyle`. If no preset fits, use the agreed `other` classification and preserve the supplied wording. Required metadata does not authorize inventing a look. [Use or save a personal preset](references/guidebook.md#personal-director-presets).
+- Run `node "${SKILL_DIR}/scripts/makucut.mjs" manifest` first (`GET /api/v1/agent/manifest`) and use `mv-presets` for supported fields and versions, without adopting a style. Unknown `genre` / `directorStyle` normalize to `"other"`.
+- `create-work` requires `title`, `genre` and `directorStyle`. If no classification fits, use the agreed `other` classification and preserve the supplied wording. Required metadata does not authorize inventing a look. [Use or save a personal preset](references/guidebook.md#personal-director-presets).
 - **Custom dimensions:** creators may customize look, composition, lighting, color, genre, and music freely via `mv.direction` / `mv.music` (see [references/work-format.md](references/work-format.md#style-single-source-of-truth-mvdirection--mvmusic)).
 - **Direct JSON editing:** Studio also supports clicking `{}` to edit the work JSON directly.
 
