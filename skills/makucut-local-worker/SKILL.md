@@ -34,19 +34,26 @@ makucut-local-worker status
 - `inventory` 查看本地能力。仅需同步时执行 `makucut-local-worker inventory --upload`。用 `local-models` 对照站点登记的可用模型。
 - `status` 读取本机事件，第一次运行前可能显示不可用。检查连接到此停止。不要为显示在线而启动真实队列。
 
-## 指定任务 · Run one approved job
+## 指定首帧任务 · Run one approved first-frame job
 
 先核实作品和任务编号、任务类型、模型、数量、费用来源与授权。画面任务对照官方预览和包内帧位、原图编号、用途和顺序。带参考图的首帧与尾帧能力分别核验。当前受限路径（含 Token Plan 带草图尾帧）先停下，告知缺少的能力。不要静默丢图、切换渠道或转付费。
 
-**运行会领取真实任务，可能收费。** 下例替换为已确认的两个编号。只写 `run --once` 可能领到其他任务。
+**运行会领取真实任务，可能收费。** 下例仅用于 shot_first_frame，替换为已确认的两个编号。只写 `run --once` 可能领到其他任务。
 
 ```sh
 makucut-local-worker run --once --work-id wrk_example0001 --job-id wjb_example0001
 makucut-local-worker status
 ```
 
+指定素材图片时，先明确供应商，再提供素材 ID 和修订。不可把首帧示例用于尾帧或其他任务。
+
+```sh
+makucut-local-worker run --once --work-id "$WORK" --job-id "$JOB" --asset-id "$ASSET" --revision "$REV"
+```
+
 ## 结果与恢复 · Receipts and recovery
 
+- 图片或音乐已生成且持有本机保存的回执时，核对原站点、任务和目标后，用 `makucut-local-worker resume-result "$JOB"` 补传。查找 `job_completed` 并回读，补传不会重新生成。
 - 回读原任务，核实编号、模型、输出和上传结果。分别报告本地生成、平台收到和作者采用。手工成图可交给 Creator 统一回填，无需执行 Worker。
 - 未领取时检查站点、授权、allowedJobTypes、模型能力及原任务状态。遇到 401 先区分站点令牌和供应商凭据。不要把密钥写进报告。
 - 超时、断线或上传失败，先查原任务和本机记录。有结果先核实回传，结果未知不重发。仅测试时使用隔离模拟任务，禁止调用真实供应商。
