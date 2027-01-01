@@ -371,7 +371,10 @@ export function createMakucutWorkflows(client, { baseUrl, resolveRevision }) {
         const targets = shots.map(s => {
           const media = s.referenceFrame?.[frameRole === 'start' ? 'startFrame' : 'endFrame'];
           const ready = frameRole === 'start' && s.renderedInputHash != null && s.renderedInputHash === s.inputHash && !s.stale;
-          return [s.id, s.inputHash, Boolean(media && (scope === 'missing' || (scope === 'stale_and_missing' && ready)))];
+          const skip = Boolean(media && (scope === 'missing' || (scope === 'stale_and_missing' && ready)));
+          const sketch = s.compositionSketches?.[frameRole + 'Frame'];
+          const digest = sketch?.mimeType?.startsWith('image/') && sketch.sha256;
+          return [s.id, s.inputHash, skip, ...(digest ? [digest] : [])];
         });
         const shotIds = shots.map(s => s.id);
         const pending = targets.filter(t => !t[2]).map(t => t[0]);
