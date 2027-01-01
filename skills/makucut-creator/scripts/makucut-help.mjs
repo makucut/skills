@@ -156,12 +156,12 @@ const guides = {
   },
   'apply-preset': {
     goal: '预览或应用个人及系统预设。默认只读预览。',
-    before: '推荐自写。用 list-presets 查个人卡，mv-presets 中的系统卡仅作范例。用 get-work 核实修订。商业短片支持导演组合与 look/color/lighting/composition 单维度。',
+    before: '推荐自写。用 list-presets 查个人卡，mv-presets 中的系统卡仅作范例。用 get-work 核实修订。商业短片支持导演组合与 look/color/lighting/composition 单维度。单镜运镜先查 visual_led_v1 的 shotParams 和 camera.supported。',
     options: '个人卡用 effectVersion，系统组合卡用 version。--field color 只取色彩。组合默认保留手调，--replace-manual 覆盖。运镜需 --shot-id。',
     example: '--library personal --preset-id "$P" --version 1 --work-id "$W" --revision "$REV"',
     effect: '核对后追加 --confirm --idempotency-key <key> 写入。运镜还需 --change-digest <review.changeDigest>。',
     recover: '冲突时重新预览。结果不明先回读，不要换键重试。',
-    next: 'get-work 核对生效设置与素材，运镜再导出 shots 复核。',
+    next: 'get-work 核对生效设置与素材，商业单镜核对 mvParams 和 reference-prompts 的 motion 正文，仅 MV 导出 shots 复核。',
   },
   'compare-card': {
     goal: '只读比较光影、色彩或大纲视觉模式',
