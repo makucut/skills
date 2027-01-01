@@ -33,7 +33,7 @@ Start from the creator’s brief for visuals and sound. Built-ins are optional e
 
 按[生产操作说明](references/frame-production.md)用 `prepare-frames` 取平台正文与按序原图。自带生图或人工交图无需适配器，配置执行可选。两者统一用 `upload-shot --pack ... --key ...` 回填选定图片，手交加 `--file`。不得本地重写生产词或自行丢图。
 
-在 Studio 按帧位上传、替换或移除构图草图。回读 `compositionSketches`，只换首帧时核对尾帧和已采用的 `referenceFrame` 不变。草图仅约束姿态和构图。Local Worker + Token Plan 首帧含草图最多三图，尾帧暂不支持草图。用 `check-frames --pack "$PACK"` 检查修订、帧位、文件摘要、编号和用途。输入变化重新导出。渠道不支持全部参考时先停止说明。
+在 Studio 按帧位上传、替换或移除构图草图。回读 `compositionSketches`，只换首帧时核对尾帧和已采用的 `referenceFrame` 不变。草图仅约束姿态和构图。首帧含草图的参考图上限按所选渠道与模型核对，带草图尾帧暂不支持 Worker。需要自配生图命令并自动回填时见 [Local Worker](../makucut-local-worker/SKILL.md)，Creator 的 --profile 执行仅保留本地结果。用 `check-frames --pack "$PACK"` 检查修订、帧位、文件摘要、编号和用途。输入变化重新导出。渠道不支持全部参考时先停止说明。
 
 手动交图用 `upload-shot --pack "$PACK" --key "$KEY" --revision "$REV" --file "$IMAGE"`，适配器结果省略文件参数。回读目标帧位，分别报告已上传、已采用和实际执行凭据。外部手交不能证明模型实际使用了包内输入。最终交剪辑前核对已选版本、音轨、字幕与时间线。
 

@@ -34,6 +34,12 @@ makucut-local-worker status
 - `inventory` 查看本地能力。仅需同步时执行 `makucut-local-worker inventory --upload`。用 `local-models` 对照站点登记的可用模型。
 - `status` 读取本机事件，第一次运行前可能显示不可用。检查连接到此停止。不要为显示在线而启动真实队列。
 
+## 本机生图命令 · 自配适配器
+
+需要自配模型并自动回填时，使用支持 command 的新版 Worker。在现有配置副本中设置 `"provider":"command","command":["python3","/绝对路径/adapter.py"],"allowedJobTypes":["shot_first_frame"]`，按渠道选填 maxReferences。自检和运行都加 `--config "$CFG"`。doctor 不会试跑模型。旧版本不识别 command 时先核对安装路径。
+
+脚本从最后两个参数读取 jobs.json、写回 results.json。按 key、prompt 原文和 references 原序取图，输出同一 key 的一张本地图片。实际调用和模型限制由本机适配器负责。Worker 成功会自动回填，可能替换已有成帧。需先挑选时用 Creator 出包和手工交图。详见[本机适配器协议](references/image-command.md)。
+
 ## 指定首帧任务 · Run one approved first-frame job
 
 先核实作品和任务编号、任务类型、模型、数量、费用来源与授权。画面任务对照官方预览和包内帧位、原图编号、用途和顺序。带参考图的首帧与尾帧能力分别核验。当前受限路径（含 Token Plan 带草图尾帧）先停下，告知缺少的能力。不要静默丢图、切换渠道或转付费。
