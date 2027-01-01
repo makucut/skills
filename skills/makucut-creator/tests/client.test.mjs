@@ -840,7 +840,10 @@ const WORKFLOW_WORK = {
 function mockFrameQuote(body, work) {
   const { unitId, revision, scope, frameRole, shotIds } = body.frameScope;
   const targets = work.units.find(u => u.id === unitId).shots.filter(s => shotIds.includes(s.id))
-    .map(s => [s.id, s.inputHash, false]);
+    .map(s => {
+      const digest = s.compositionSketches?.[frameRole + 'Frame']?.sha256;
+      return digest ? [s.id, s.inputHash, false, digest] : [s.id, s.inputHash, false];
+    });
   const frameScopeHash = createHash('sha256').update(JSON.stringify({
     frameRole, revision, scope, targets, unitId, workId: body.workId,
   })).digest('hex');
@@ -1428,6 +1431,33 @@ for (const executionMode of ['platform', 'local-worker']) {
     });
   }
 }
+
+test('platform frame quotes bind only the selected composition sketch and reject stale quotes', async () => {
+  const shot = { id: 'sht_rain0002', inputHash: 'b', compositionSketches: {
+    startFrame: { mimeType: 'image/png', sha256: 'a'.repeat(64) },
+    endFrame: { mimeType: 'image/jpeg', sha256: 'b'.repeat(64) },
+  } };
+  const unitId = 'uni_window03';
+  const work = { revision: 7, units: [{ id: unitId, shots: [shot] }] };
+  await withWorkflowServer((req, body) => {
+    if (req.method === 'GET') return { body: { work } };
+    assert.equal(req.url, '/api/v1/billing/quote');
+    return mockFrameQuote(body, work);
+  }, async ({ workflows }) => {
+    const run = (frameRole, quote) => workflows['render-shot-frames']({
+      workId: 'wrk_rain0003', unitId, revision: 7, executionMode: 'platform',
+      confirmPlatform: Boolean(quote), payload: { shotIds: [shot.id], frameRole, quote },
+    });
+    const start = await run('start');
+    assert.equal(start.finalCredits, 4);
+    const end = await run('end');
+    shot.compositionSketches.startFrame.sha256 = 'c'.repeat(64);
+    await assert.rejects(run('start', start.quote), /QUOTE_INVALID/);
+    assert.equal((await run('end')).quote.frameScopeHash, end.quote.frameScopeHash);
+    delete shot.compositionSketches.startFrame;
+    assert.equal((await run('start')).count, 1);
+  });
+});
 
 test('platform frames require a live, scoped confirmation and never retry conflicts', async () => {
   const work = { revision: 7, units: [{ id: 'uni_window03', shots: [
