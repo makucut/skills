@@ -23,13 +23,21 @@ Start from the creator’s brief for visuals and sound. Built-ins are optional e
 4. MV 官方目录用 `mv-presets`，创意视频用 `mv-presets --pipeline-id visual_led_v1`，个人库用 `list-presets`。按来源、ID 和生效版本定位。MV 和商业短片沿用各自作品类型。商业稿用 `get-work` 响应顶层 `commercialDirection` 核对原值，null 表示未设置，缺字段先检查站点支持。不要创建占位 MV。
 5. `apply-preset` 先预览。组合只借色彩加 `--field color`，单项卡直接用。核对 `before` 和 `mvChange`，确认后用同一修订和幂等键保存，回读一镜继承、一镜例外。只改动作时保留首尾状态、服装、色彩和机位。未指定字段保留原值。冲突时重新读取并预览。
 
+## 单镜改词与回读
+
+先用 `get-work` 取修订和原镜。按作品、单元、镜头 ID 用 `patch-shot` 写当前修订。只改焦段时在 `params.framing` 原文里替换焦段，保留景别。没有独立焦距字段。别把焦段填进运镜 `camera`。MV 单镜写入会转为自定义。
+
+双端动作镜只改停顿时，复制完整 `framePrompts`，只改其中的 `action` 再整组提交。单改旧 `params.action` 不会更新结构化动作。`params` 按键合并，数组整项替换。写前写后按各自修订核对 `reference-prompts --stage` 的正文和有序引用。MV 用 `firstFrame / lastFrame / motion`，商业短片用 `frame_start / frame_end / motion`。静帧只核首帧。修订冲突先重读。
+
 ## 首尾帧生产与交图
 
 按[生产操作说明](references/frame-production.md)用 `prepare-frames` 取平台正文与按序原图。自带生图或人工交图无需适配器，配置执行可选。两者统一用 `upload-shot --pack ... --key ...` 回填选定图片，手交加 `--file`。不得本地重写生产词或自行丢图。
 
-首尾草图分别约束姿态和构图，不覆盖已采用成帧。只换首帧时核对尾帧未变。用 `check-frames --pack "$PACK"` 检查修订、帧位、文件摘要、编号和用途。输入变化重新导出。渠道不支持全部参考时先停止说明。
+在 Studio 按帧位上传、替换或移除构图草图。回读 `compositionSketches`，只换首帧时核对尾帧和已采用的 `referenceFrame` 不变。草图仅约束姿态和构图。Local Worker + Token Plan 首帧含草图最多三图，尾帧暂不支持草图。用 `check-frames --pack "$PACK"` 检查修订、帧位、文件摘要、编号和用途。输入变化重新导出。渠道不支持全部参考时先停止说明。
 
 手动交图用 `upload-shot --pack "$PACK" --key "$KEY" --revision "$REV" --file "$IMAGE"`，适配器结果省略文件参数。回读目标帧位，分别报告已上传、已采用和实际执行凭据。外部手交不能证明模型实际使用了包内输入。最终交剪辑前核对已选版本、音轨、字幕与时间线。
+
+首尾帧包只交图。MV 素材图可预览 `asset`，运动视频可预览 `motion`，均无同等生产包。交素材用 `upload-asset`，交镜头视频用 `upload-shot --slot videoClip`，按 ID 回读核对。详见当前站点[单镜示例与草图接口](https://makucut.com/zh/guide#frames)或 [English guide](https://makucut.com/guide#frames)。
 
 ## 角色三视图 · Character turnaround
 
