@@ -386,7 +386,10 @@ export function createMakucutClient(options = {}) {
     createPreset: (body, idempotencyKey) => request('/api/v1/me/presets', { method: 'POST', body, idempotencyKey }),
     updatePreset: (id, revision, preset, idempotencyKey) => request('/api/v1/me/presets/' + enc(id),
       { method: 'PATCH', revision, body: { revision, preset }, idempotencyKey }),
-    getMvPresets: (locale = 'zh-CN') => request('/api/v1/presets?pipelineId=mv_song_v1&locale=' + enc(locale)),
+    getMvPresets: (locale = 'zh-CN', pipeline = 'mv_song_v1') => {
+      if (!['mv_song_v1', 'visual_led_v1'].includes(pipeline)) throw Error('Unknown preset pipeline.');
+      return request('/api/v1/presets?pipelineId=' + pipeline + '&locale=' + enc(locale));
+    },
     exportTable: (id, scope) => request('/api/v1/works/' + enc(id) + '/tables/' + enc(scope)),
     preflightTable: (id, document) => request('/api/v1/works/' + enc(id) + '/tables/' + enc(document.scope) + '/preflight',
       { method: 'POST', body: { document } }),

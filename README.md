@@ -119,7 +119,7 @@ Use [the frame guide](skills/makucut-creator/references/frame-production.md) to 
 
 | Version | Status | Commands |
 | --- | --- | ---: |
-| Creator sync `be846c7` | Published install baseline | 80 |
+| Creator sync `04598b3` | Published install baseline | 80 |
 | Creator sync `6849d2d` | Previous baseline | 79 |
 | Creator sync `e178822` | Earlier baseline | 72 |
 
