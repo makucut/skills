@@ -518,9 +518,10 @@ export function createMakucutClient(options = {}) {
       }
       return {workId, assetId, revision:work.revision, field:key, value:asset[key], verified:true};
     },
-    patchShot: (workId, unitId, shotId, revision, payload) =>
+    patchShot: (workId, unitId, shotId, revision, payload, idempotencyKey) =>
       request(`/api/v1/works/${enc(workId)}/units/${enc(unitId)}/shots/${enc(shotId)}`, {
         method: 'PATCH',
+        idempotencyKey,
         revision,
         body: withRevision(payload, revision),
       }),

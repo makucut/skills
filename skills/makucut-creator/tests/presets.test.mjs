@@ -149,3 +149,27 @@ for (const commercial of [true, false]) {
     assert.deepEqual(client.writes, [['w',7,{mvChange:one.mvChange},'approved']]);
   });
 }
+
+test('commercial camera preview and confirmation only patch the named shot on a capable site', async () => {
+  const camera = {mode:'card',id:'camera.pan',version:1};
+  const client = fixture({kind:'camera',value:camera});
+  const shot = {id:'b',params:{camera:'static'}};
+  client.getWork = async () => ({work:{subType:'commercial',id:'w',revision:7,units:[{id:'u',shots:[shot]}]}});
+  const catalog = {cards:[{...camera,field:'camera',levels:['shot']}],
+    modeCards:{camera:{supported:true},supportedVisualOps:['shotParams']}};
+  client.getMvPresets = async (_,pipeline) => {assert.equal(pipeline,'visual_led_v1'); return catalog;};
+  client.patchShot = async (...args) => client.writes.push(args);
+  const input = {...opts,shotId:'b',key:'test-camera'};
+  for (const arg of [input,{...input,library:'system',id:camera.id,version:1}]) {
+    const {review} = await applyPreset(client,arg);
+    await assert.rejects(applyPreset(client,{...arg,confirm:true,digest:'x'}),/digest/);
+    assert.equal(client.writes.length,0);
+    await applyPreset(client,{...arg,confirm:true,digest:review.changeDigest});
+    assert.deepEqual(client.writes.pop(),['w','u','b',7,{mvParams:{camera}},input.key]);
+  }
+  shot.productionMode = 'still';
+  await assert.rejects(applyPreset(client,input),/video shot/);
+  catalog.modeCards.camera.supported = false;
+  await assert.rejects(applyPreset(client,input),/site/);
+  assert.equal(client.writes.length,0);
+});

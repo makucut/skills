@@ -471,3 +471,7 @@ readiness, blockers, warnings, and next action. Run
 readable media bindings. The manifest's relative media paths use normal work
 access. Blockers can be resolved by uploading the missing media or saving timing
 and subtitle edits, then reading state again.
+
+### Commercial visual settings
+
+Read the visual_led_v1 catalog and current revision first. When unitVisual is supported, patch-unit accepts partial mvVisual (color, lighting, composition). When shotParams is supported, patch-shot accepts partial mvParams (color, lighting, framing, depthOfField, camera). For example, `{"mvParams":{"framing":{"mode":"custom","text":"medium shot, 50mm"},"color":{"mode":"inherit"}}}` changes framing and restores color inheritance. Omit unchanged fields. Explicit off disables inheritance. A versioned card uses mode, id and version. Structured settings take precedence over same-key plain text. Keep the work type and verify effectiveSettings after saving.

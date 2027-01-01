@@ -7,9 +7,9 @@ import { TRANSFER_COMMANDS } from '../skills/makucut-creator/scripts/makucut-tra
 import { WORKFLOW_COMMANDS } from '../skills/makucut-creator/scripts/makucut-workflows.mjs';
 
 export const BASELINE = Object.freeze({
-  syncCommit: '1281392',
-  previousTree: '283e69b2fb9d424af0b27aaad0c20977acfa4160',
-  tree: '6159c57160941c3ef418f2a56f719899bd693365',
+  syncCommit: '80197cb',
+  previousTree: '6159c57160941c3ef418f2a56f719899bd693365',
+  tree: '814de269c81a67a2029e0936c753ebbb244c74c7',
   fileCount: 36,
   commands: 80,
   readmeCommands: Object.freeze(['connect', 'manifest', 'whoami']),
