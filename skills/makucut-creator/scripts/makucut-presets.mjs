@@ -1,4 +1,4 @@
-// Map the existing MV V5 library to work changes or a single shot-table edit.
+import { createHash } from 'node:crypto';
 const fields = ['look', 'color', 'lighting', 'composition'];
 const cameras = ['static', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right'];
 
@@ -54,15 +54,16 @@ export async function applyPreset(client, opts) {
   if (!['personal', 'system'].includes(library)) throw Error('Use --library personal or system.');
   // Resolve official cards from the target work's own catalog.
   const target = library === 'system' ? await client.getWork(workId) : null;
-  let card;
+  let catalog, card;
   if (library === 'system') {
     const commercial = target.work?.subType === 'commercial' && !target.work.mv;
-    const catalog = await client.getMvPresets(locale, commercial ? 'visual_led_v1' : 'mv_song_v1');
+    catalog = await client.getMvPresets(locale, commercial ? 'visual_led_v1' : 'mv_song_v1');
     const matches = c => c.id === id && c.version === version;
     card = catalog.systemPresets?.find(matches);
     if (!card) {
       const item = catalog.cards?.find(matches);
-      if (item && fields.includes(item.field) && item.levels?.includes('work')) {
+      if (item && ((fields.includes(item.field) && item.levels?.includes('work')) ||
+          (shotId && item.field === 'camera' && item.levels?.includes('shot')))) {
         card = {config: {kind: item.field, value: {mode: 'card', id, version}}};
       }
     }
@@ -81,6 +82,28 @@ export async function applyPreset(client, opts) {
   }
   if (config.kind === 'camera') {
     if (!shotId || replace) throw Error('Camera requires --shot-id and no --replace-manual.');
+    const { work } = target ?? await client.getWork(workId);
+    if (work?.id !== workId || work.revision !== revision) throw Error('Refresh the work revision.');
+    if (work.subType === 'commercial' && !work.mv) {
+      catalog ??= await client.getMvPresets(locale, 'visual_led_v1');
+      if (!catalog.modeCards?.camera?.supported || !catalog.modeCards.supportedVisualOps?.includes('shotParams'))
+        throw Error('This site does not support commercial shot camera cards.');
+      const unit = work.units?.find(u => u.shots.some(s => s.id === shotId));
+      const shot = unit?.shots.find(s => s.id === shotId);
+      if (!shot) throw Error('Shot not found in this work.');
+      const camera = config.value;
+      if (camera.mode === 'card') {
+        const available = catalog.cards?.some(c => c.field === 'camera' && c.levels?.includes('shot') &&
+          c.id === camera.id && c.version === camera.version);
+        if (!available || shot.productionMode === 'still') throw Error('Choose an available video camera card for a video shot.');
+      }
+      const patch = { mvParams: { camera } };
+      const preview = { source, workId, revision, unitId:unit.id, shotId, before:shot.mvParams?.camera ?? shot.params.camera, patch };
+      const changeDigest = createHash('sha256').update(JSON.stringify(preview)).digest('hex');
+      if (!confirm) return { preview:true, ...preview, review:{changeDigest} };
+      if (changeDigest !== opts.digest) throw Error('Review the current camera diff and supply its --change-digest.');
+      return client.patchShot(workId, unit.id, shotId, revision, patch, key);
+    }
     const { document } = await client.exportTable(workId, 'shots');
     if (document.workId !== workId || document.expectedRevision !== revision || document.data.deleteIds.length)
       throw Error('Unexpected work, revision or deletions. Export the shots again.');
