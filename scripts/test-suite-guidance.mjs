@@ -16,7 +16,7 @@ for (const [name, terms] of Object.entries(required)) {
 }
 
 const worker = readFileSync(new URL('../skills/makucut-local-worker/SKILL.md', import.meta.url), 'utf8');
-for (const term of ['"provider":"command"', 'jobs.json', 'results.json', 'maxReferences', '自动回填']) {
+for (const term of ['"provider":"command"', 'adapterId', 'adapterLabel', 'local_adapter_unavailable', 'inventory --upload', '--credentials-file', 'jobs.json', 'results.json', 'maxReferences', '自动回填']) {
   assert.ok(worker.includes(term), 'missing local handoff term ' + term);
 }
 const creator = readFileSync(new URL('../skills/makucut-creator/SKILL.md', import.meta.url), 'utf8');
