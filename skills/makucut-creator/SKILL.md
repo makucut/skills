@@ -25,7 +25,7 @@ Start from the creator’s brief for visuals and sound. Built-ins are optional e
 
 ## 单镜改词与回读
 
-商业短片先查 `visual_led_v1` 的 `modeCards.supportedVisualOps`。支持 `unitVisual` / `shotParams` 时用 `patch-unit` 的 `mvVisual` 或 `patch-shot` 的 `mvParams`，只提交改动项。选卡传 `card`、ID 和版本，自写用 `custom`，恢复上级用 `inherit`，停用用 `off`。视频运镜用 `apply-preset --shot-id` 先预览再按摘要确认。商业稿不用 MV 整表。回读 `effectiveSettings` 和提示词核对生效来源。
+商业短片先查 `visual_led_v1` 的 `modeCards.supportedVisualOps`。支持 `unitVisual` / `shotParams` 时用 `patch-unit` 的 `mvVisual` 或 `patch-shot` 的 `mvParams`，只提交改动项。单元画风用 `mvVisual.look`，单镜画风和构图用 `mvParams.look`、`mvParams.composition`，`framing` 只管景别。逐项按单镜 → 单元 → 作品取值。选卡传 `card`、ID 和版本，自写用 `custom`，恢复上级用 `inherit`，停用用 `off`。视频运镜用 `apply-preset --shot-id` 先预览再按摘要确认。商业稿不用 MV 整表。MV 选卡用单元表的 `visual` 或分镜表的 `params`，先预检差异再确认。回读 `effectiveSettings` 和提示词核对生效来源。
 
 先用 `get-work` 取修订和原镜。按作品、单元、镜头 ID 用 `patch-shot` 写当前修订。只改焦段时商业短片用 `mvParams.framing` 自填，MV 在 `params.framing` 原文里替换焦段，保留景别。没有独立焦距字段。别把焦段填进运镜 `camera`。MV 单镜写入会转为自定义。
 
