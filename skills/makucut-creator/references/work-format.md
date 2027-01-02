@@ -474,4 +474,21 @@ and subtitle edits, then reading state again.
 
 ### Commercial visual settings
 
-Read the visual_led_v1 catalog and current revision first. When unitVisual is supported, patch-unit accepts partial mvVisual (color, lighting, composition). When shotParams is supported, patch-shot accepts partial mvParams (color, lighting, framing, depthOfField, camera). For example, `{"mvParams":{"framing":{"mode":"custom","text":"medium shot, 50mm"},"color":{"mode":"inherit"}}}` changes framing and restores color inheritance. Omit unchanged fields. Explicit off disables inheritance. A versioned card uses mode, id and version. Structured settings take precedence over same-key plain text. Keep the work type and verify effectiveSettings after saving.
+Read `mv-presets --pipeline-id visual_led_v1` and the current work revision first. Check `modeCards.supportedVisualOps` and the target site's field support. Keep the work type.
+
+| Operation | CLI payload | Fields |
+| --- | --- | --- |
+| `unitVisual` | `patch-unit` → `mvVisual` | `look`, `color`, `lighting`, `composition` |
+| `shotParams` | `patch-shot` → `mvParams` | `look`, `color`, `lighting`, `composition`, `framing`, `depthOfField`, `camera` |
+
+Use `look` for visual style, `composition` for layout and `framing` for shot size. Send only changed fields. Structured settings take precedence over same-key plain text. For a catalog card use `mode: "card"` with its `id` and `version` after checking the field and level. Do not send a bare ID.
+
+Examples for `--json` (supply IDs and the latest `--revision` separately):
+
+- Unit style: `{"mvVisual":{"look":{"mode":"custom","text":"natural daylight photography"}}}`
+- One shot: `{"mvParams":{"look":{"mode":"custom","text":"abstract woven shapes"},"composition":{"mode":"custom","text":"subject in the left third"}}}`
+- Restore only the shot style: `{"mvParams":{"look":{"mode":"inherit"}}}`. Composition stays unchanged. Use `{"mvParams":{"look":{"mode":"off"}}}` to disable style inheritance.
+
+Each field resolves independently from shot to unit to work. After saving, read the new revision and check `effectiveSettings` and both frame prompts in `reference-prompts` against a fresh `prepare-frames` pack. Check an adjacent shot too. If the site rejects a field, stop and report it. Do not overwrite the work style.
+
+For MV cards, export the units or shots table instead. Edit the target unit's `visual.look` or shot's `params.look` / `params.composition`, preserve timing and other rows, then preflight and confirm the reviewed document and digest.
