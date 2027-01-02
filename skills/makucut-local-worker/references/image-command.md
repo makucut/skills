@@ -41,3 +41,25 @@ images = [Path(ref["path"]) for ref in job["references"]]
 generate_and_wait(job["key"], job["prompt"], images, job["aspectRatio"], "result.png")
 dst.write_text(json.dumps([{"key": job["key"], "status": "success", "file": "result.png"}]), encoding="utf-8")
 ```
+
+## Studio
+
+Merge these fields into an existing local image configuration on a compatible site and Worker. Use a public alias, never a secret, command or path as a label.
+
+```json
+{
+  "adapterId": "image-a",
+  "adapterLabel": "Image A",
+  "allowedJobTypes": ["asset_image", "shot_first_frame", "shot_last_frame"]
+}
+```
+
+Use one explicit provider per named configuration. Register with `inventory --upload` using that configuration and its own credentials file. The account inventory expires after 15 minutes without a refresh. A running named Worker renews it. A registered Worker may be offline.
+
+With a member session, read `GET /api/v1/me/local-worker/inventory` → `snapshot.inventory.adapters`. For an approved job use the existing authenticated `POST /api/v1/works/{workId}/local-worker-jobs` with an Idempotency-Key. Keep the same key and request when checking an uncertain submission. The adapter ID is a top-level field, not a model name or a command.
+
+```json
+{"type":"shot_last_frame","adapterId":"image-a","payload":{"unitId":"uni_example0001","shotId":"sht_example0001"}}
+```
+
+Check the actual work and shot IDs before submitting. Do not submit this example as a diagnostic. A missing inventory (404), local_adapter_unavailable, local_adapter_ambiguous or local_adapter_unsupported requires checking the account, unique ID and capabilities, then refreshing. Never omit an invalid selection to force a fallback. For requiresDirectedClaim use the matching configuration with the approved work and job IDs and `run --once`. End-frame sketches remain unsupported on this path.

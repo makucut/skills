@@ -40,6 +40,14 @@ makucut-local-worker status
 
 脚本从最后两个参数读取 jobs.json、写回 results.json。按 key、prompt 原文和 references 原序取图，输出同一 key 的一张本地图片。实际调用和模型限制由本机适配器负责。Worker 成功会自动回填，可能替换已有成帧。需先挑选时用 Creator 出包和手工交图。详见[本机适配器协议](references/image-command.md)。
 
+## 浏览器选择 · Studio adapter
+
+先确认当前站点与 Worker 版本支持具名适配器。在已有配置中指定明确的 provider、唯一的 `adapterId` 和可选公开名 `adapterLabel`。每个适配器用独立 Worker Token。模型、命令和密钥留在本机。只登记时用 `makucut-local-worker inventory --upload --config "$CFG" --credentials-file "$ENV_FILE"`，回页面刷新并选择。沿用上次选择仍需核对。登记不代表在线。
+
+找不到或收到 `local_adapter_unavailable` 时核对站点、账号、配置和凭据，重新登记并刷新。ID 冲突改唯一 ID，类型不符检查 allowedJobTypes。遇 `ADAPTER_*` 按错误提示修复，勿换渠道或重复建单。只有获准执行队列后才用同参数将 `inventory --upload` 换成 `run`，会自动登记并可能领取其他任务、产生费用。带参考的首帧按下节定向领取，附同一配置和凭据参数。
+
+Use a unique adapterId and dedicated token per configuration. Refresh Studio after registration. A saved choice does not authorize a run. Stop on missing or incompatible adapters. See the [handoff example](references/image-command.md#studio).
+
 ## 指定首帧任务 · Run one approved first-frame job
 
 先核实作品和任务编号、任务类型、模型、数量、费用来源与授权。画面任务对照官方预览和包内帧位、原图编号、用途和顺序。带参考图的首帧与尾帧能力分别核验。当前受限路径（含 Token Plan 带草图尾帧）先停下，告知缺少的能力。不要静默丢图、切换渠道或转付费。
