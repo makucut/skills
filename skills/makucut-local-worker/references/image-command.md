@@ -6,11 +6,11 @@
 {
   "provider": "command",
   "command": ["python3", "/absolute/path/adapter.py"],
-  "allowedJobTypes": ["shot_first_frame"]
+  "allowedJobTypes": ["shot_first_frame", "shot_last_frame"]
 }
 ```
 
-可选 maxReferences 为当前配置的非负整数上限，0 表示不接受参考图，省略由适配器核对。仅显式选择 command 才会调用。也支持普通队列的 shot_last_frame 和 asset_image，按需写入 allowedJobTypes。带图只走指定首帧，带草图尾帧和指定素材的渠道锁定任务仍沿用原有边界。
+可选 maxReferences 为当前配置的非负整数上限，0 表示不接受参考图，省略由适配器核对。仅显式选择 command 才会调用。也支持普通队列的 shot_last_frame 和 asset_image，按需写入 allowedJobTypes。首帧带图或尾帧带草图时，按作品和任务编号定向领取。尾帧加 `--frame end`，输入 frame 为 endFrame，最后一张为尾帧草图。无草图尾帧走普通队列。
 
 ```sh
 makucut-local-worker local-models --config "$CFG"
@@ -62,4 +62,4 @@ With a member session, read `GET /api/v1/me/local-worker/inventory` → `snapsho
 {"type":"shot_last_frame","adapterId":"image-a","payload":{"unitId":"uni_example0001","shotId":"sht_example0001"}}
 ```
 
-Check the actual work and shot IDs before submitting. Do not submit this example as a diagnostic. A missing inventory (404), local_adapter_unavailable, local_adapter_ambiguous or local_adapter_unsupported requires checking the account, unique ID and capabilities, then refreshing. Never omit an invalid selection to force a fallback. For requiresDirectedClaim use the matching configuration with the approved work and job IDs and `run --once`. End-frame sketches remain unsupported on this path.
+Check the actual work and shot IDs before submitting. Do not submit this example as a diagnostic. A missing inventory (404), local_adapter_unavailable, local_adapter_ambiguous or local_adapter_unsupported requires checking the account, unique ID and capabilities, then refreshing. Never omit an invalid selection to force a fallback. For requiresDirectedClaim use the matching configuration with the approved work and job IDs and `run --once`. For a sketched shot_last_frame append `--frame end`. Verify endFrame and the final composition sketch in the ordered references. Stop if the site, worker or local adapter cannot handle the complete input.

@@ -22,3 +22,9 @@ for (const term of ['"provider":"command"', 'adapterId', 'adapterLabel', 'local_
 const creator = readFileSync(new URL('../skills/makucut-creator/SKILL.md', import.meta.url), 'utf8');
 assert.ok(!creator.includes('首帧含草图最多三图'));
 assert.ok(creator.includes('按所选渠道与模型核对'));
+
+for (const text of [creator, worker]) {
+  for (const term of ['shot_last_frame', '--frame end', 'referenceFrame.endFrame']) assert.ok(text.includes(term), term);
+  assert.doesNotMatch(text, /带草图尾帧暂不支持/);
+}
+assert.match(worker, /run --once --work-id \S+ --job-id \S+ --frame end --config/);

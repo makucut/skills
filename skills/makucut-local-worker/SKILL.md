@@ -48,15 +48,21 @@ makucut-local-worker status
 
 Use a unique adapterId and dedicated token per configuration. Refresh Studio after registration. A saved choice does not authorize a run. Stop on missing or incompatible adapters. See the [handoff example](references/image-command.md#studio).
 
-## 指定首帧任务 · Run one approved first-frame job
+## 指定首尾帧任务 · Run one approved frame job
 
-先核实作品和任务编号、任务类型、模型、数量、费用来源与授权。画面任务对照官方预览和包内帧位、原图编号、用途和顺序。带参考图的首帧与尾帧能力分别核验。当前受限路径（含 Token Plan 带草图尾帧）先停下，告知缺少的能力。不要静默丢图、切换渠道或转付费。
+先核实作品和任务编号、任务类型、模型、数量、费用来源与授权。画面任务对照官方预览和包内帧位、原图编号、用途和顺序。带参考图的首帧与尾帧能力分别核验。检查站点和本机版本。若 CLI 不识别 `--frame end`、站点拒绝尾帧草图或适配器无法接收全部参考图，停止并更新对应版本或配置。不要静默丢图、切换渠道或转付费。
 
-**运行会领取真实任务，可能收费。** 下例仅用于 shot_first_frame，替换为已确认的两个编号。只写 `run --once` 可能领到其他任务。
+**运行会领取真实任务，可能收费。** 下面第一条仅用于 shot_first_frame，替换为已确认的两个编号。只写 `run --once` 可能领到其他任务。
 
 ```sh
 makucut-local-worker run --once --work-id wrk_example0001 --job-id wjb_example0001
 makucut-local-worker status
+```
+
+带草图尾帧核对 `shot_last_frame` 和 `requiresDirectedClaim=true`。沿用所选适配器的配置和凭据，确认 allowedJobTypes 包含尾帧。角色和场景等参考图之后只附尾帧草图。Token Plan 同样按本机模型能力核对，超限先停。成功后回读 referenceFrame.endFrame，首帧和两份草图保持不变。无草图尾帧仍走普通队列。
+
+```sh
+makucut-local-worker run --once --work-id wrk_example0001 --job-id wjb_example0002 --frame end --config "$CONFIG" --credentials-file "$CREDS"
 ```
 
 指定素材图片时，先明确供应商，再提供素材 ID 和修订。不可把首帧示例用于尾帧或其他任务。
